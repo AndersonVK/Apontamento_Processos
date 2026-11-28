@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-nat
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../../../lib/supabase';
 import { notifyQueueChange } from '../../../../lib/sync';
+import { finalizeFieldValues } from '../../../../lib/numbers';
 import { useDayLocked, LOCKED_MESSAGE } from '../../../../hooks/useDayLocked';
 import { durationMinutes, formatDateBr, shortTime } from '../../../../lib/date';
 import { useEmployees } from '../../../../hooks/useEmployees';
@@ -91,7 +92,7 @@ export default function EditApontamentoScreen() {
     if (!end) errs.end = 'Informe o horário de término';
     if (start && end && durationMinutes(start, end) === null) errs.end = 'O término deve ser depois do início';
     for (const f of activity?.fields ?? []) {
-      if (f.required && !values[f.id]) errs[f.id] = 'Campo obrigatório';
+      if (f.required && !finalizeFieldValues(activity?.fields, values)[f.id]) errs[f.id] = 'Campo obrigatório';
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -111,7 +112,7 @@ export default function EditApontamentoScreen() {
 
       // atualiza campo a campo: altera o existente, cria o novo, remove o esvaziado
       for (const f of activity.fields ?? []) {
-        const newValue = (values[f.id] ?? '').trim();
+        const newValue = (finalizeFieldValues(activity.fields, values)[f.id] ?? '').trim();
         const old = existing.find((v) => v.field_id === f.id);
         if (old && newValue === '') {
           const { error: e } = await supabase.from('apontamento_field_values').delete().eq('id', old.id);

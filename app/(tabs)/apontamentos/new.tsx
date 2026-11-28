@@ -8,10 +8,12 @@ import {
   Platform,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import NetInfo from '@react-native-community/netinfo';
 import { supabase } from '../../../lib/supabase';
 import { submitApontamento, buildMeta, lastActivityKey, lastProjectKey } from '../../../lib/apontamentoService';
 import { cacheGet } from '../../../lib/cache';
 import { toMin } from '../../../lib/coverage';
+import { finalizeFieldValues } from '../../../lib/numbers';
 import { localDateIso, durationMinutes, shortTime } from '../../../lib/date';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useEmployees } from '../../../hooks/useEmployees';
@@ -112,7 +114,7 @@ export default function NewApontamentoScreen() {
 
     const fields = selectedActivity?.fields ?? [];
     for (const f of fields) {
-      if (f.required && !form.field_values[f.id]) {
+      if (f.required && !finalizeFieldValues(fields, form.field_values)[f.id]) {
         errs[f.id] = 'Campo obrigatório';
       }
     }
@@ -123,11 +125,17 @@ export default function NewApontamentoScreen() {
 
   /** Avisa de sobreposição de horário e de falta registrada. true = pode salvar. */
   async function confirmConflicts(): Promise<boolean> {
+    // sem internet não há o que consultar; com internet ruim, não deixa o líder esperando
+    const net = await NetInfo.fetch();
+    if (net.isConnected === false) return true;
     try {
-      const [ap, idle, abs] = await Promise.all([
+      const [ap, idle, abs] = await Promise.race([
+        Promise.all([
         supabase.from('apontamentos').select('start_time, end_time').eq('employee_id', form.employee_id).eq('work_date', form.work_date),
         supabase.from('idle_blocks').select('start_time, end_time').eq('employee_id', form.employee_id).eq('work_date', form.work_date),
         supabase.from('absences').select('reason_type').eq('employee_id', form.employee_id).eq('work_date', form.work_date),
+        ]),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
       ]);
       const s0 = toMin(form.start_time);
       const e0 = toMin(form.end_time);
@@ -167,10 +175,14 @@ export default function NewApontamentoScreen() {
       const meta = buildMeta(
         employees.find((e) => e.id === form.employee_id)?.name ?? 'Funcionário',
         selectedActivity,
-        form.field_values,
+        finalizeFieldValues(selectedActivity?.fields, form.field_values),
         projects.find((p) => p.id === form.project_id)?.name ?? 'Projeto'
       );
-      await submitApontamento(form, profile.id, meta);
+      await submitApontamento(
+        { ...form, field_values: finalizeFieldValues(selectedActivity?.fields, form.field_values) },
+        profile.id,
+        meta
+      );
 
       if (addAnother) {
         setForm((f) => ({ ...f, employee_id: '', notes: '', field_values: {} }));

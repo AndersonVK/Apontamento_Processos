@@ -78,6 +78,17 @@ export default function ConfiguracoesScreen() {
           </View>
         )}
 
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Minha conta</Text>
+          <TouchableOpacity style={styles.moduleItem} onPress={() => router.push('/configuracoes/senha')}>
+            <View style={styles.moduleIcon}>
+              <Ionicons name="lock-closed-outline" size={20} color={Colors.primary} />
+            </View>
+            <Text style={[styles.moduleName, { flex: 1 }]}>Alterar minha senha</Text>
+            <Ionicons name="chevron-forward" size={16} color={Colors.gray300} />
+          </TouchableOpacity>
+        </View>
+
         {/* Processos placeholder */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Módulos</Text>

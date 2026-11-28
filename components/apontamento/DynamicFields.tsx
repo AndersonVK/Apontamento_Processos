@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { ActivityField } from '../../types';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
+import { sanitizeNumberInput, finalizeNumber, displayNumber } from '../../lib/numbers';
 
 interface DynamicFieldsProps {
   fields: ActivityField[];
@@ -40,9 +41,11 @@ export function DynamicFields({ fields, values, onChange, errors = {} }: Dynamic
           <Input
             key={field.id}
             label={field.unit ? `${field.name} (${field.unit})` : field.name}
-            value={val}
-            onChangeText={(v) => onChange(field.id, v)}
-            keyboardType="numeric"
+            value={displayNumber(val)}
+            onChangeText={(v) => onChange(field.id, sanitizeNumberInput(v))}
+            onBlur={() => onChange(field.id, finalizeNumber(val))}
+            keyboardType="decimal-pad"
+            inputMode="decimal"
             placeholder={field.unit ? `Ex: 40` : '0'}
             error={err}
             required={field.required}

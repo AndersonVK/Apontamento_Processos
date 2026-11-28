@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { cacheGet, cacheSet } from '../lib/cache';
 import { getPendingSync } from '../lib/offline';
 import { getOutbox, overlayRows } from '../lib/outbox';
-import { onQueueChange, isNetworkError } from '../lib/sync';
+import { onQueueChange, isNetworkError, getRejectedApontamentos } from '../lib/sync';
 import { shortTime } from '../lib/date';
 import {
   Analysis,
@@ -149,6 +149,7 @@ export function useRoster(teamId: string | null, date: string) {
   const [needsMigration, setNeedsMigration] = useState(false);
   const [queuedCount, setQueuedCount] = useState(0);
   const [rejected, setRejected] = useState<string[]>([]);
+  const [rejectedRecords, setRejectedRecords] = useState<{ id: string; label: string; error: string }[]>([]);
   // última base de dados conhecida deste dia (para atualizar a tela na hora, sem esperar a rede)
   const baseRef = useRef<{ key: string; bundle: Bundle } | null>(null);
 
@@ -303,6 +304,16 @@ export function useRoster(teamId: string | null, date: string) {
       setTeamDay(day);
       setQueuedCount(pending.filter((p) => !serverLocalIds.has(p.id)).length + ops.length);
       setRejected(ops.filter((o) => o.last_error).map((o) => o.last_error as string));
+      // registros recusados pelo servidor, de QUALQUER dia (não podem ficar invisíveis)
+      setRejectedRecords(
+        (await getRejectedApontamentos())
+          .filter((p) => p.leader_id === profile.id)
+          .map((p) => ({
+            id: p.id,
+            label: `${p.meta?.employee_name ?? 'Funcionário'} ${shortTime(p.start_time)}–${shortTime(p.end_time)} (${p.work_date.split('-').reverse().join('/')})`,
+            error: p.last_error ?? 'O servidor recusou este registro.',
+          }))
+      );
     },
     [profile?.id, profile?.name, teamId, date]
   );
@@ -393,7 +404,7 @@ export function useRoster(teamId: string | null, date: string) {
 
   return {
     rows, summary, team, teamDay, loading, error, offline, needsMigration,
-    queuedCount, rejected, reload: load,
+    queuedCount, rejected, rejectedRecords, reload: load,
   };
 }
 

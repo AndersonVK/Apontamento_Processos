@@ -28,7 +28,8 @@ async function initSchema(db: SQLite.SQLiteDatabase) {
       synced INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       retry_count INTEGER NOT NULL DEFAULT 0,
-      meta TEXT NOT NULL DEFAULT '{}'
+      meta TEXT NOT NULL DEFAULT '{}',
+      last_error TEXT
     );
   `);
   // bancos criados antes da coluna meta
@@ -37,6 +38,9 @@ async function initSchema(db: SQLite.SQLiteDatabase) {
   } catch {}
   try {
     await db.execAsync(`ALTER TABLE offline_apontamentos ADD COLUMN project_id TEXT NOT NULL DEFAULT ''`);
+  } catch {}
+  try {
+    await db.execAsync(`ALTER TABLE offline_apontamentos ADD COLUMN last_error TEXT`);
   } catch {}
 }
 
@@ -54,6 +58,7 @@ export interface OfflineApontamento {
   synced: boolean;
   created_at: string;
   retry_count: number;
+  last_error?: string | null;
   meta: OfflineMeta;
 }
 
@@ -109,12 +114,18 @@ export async function markSynced(localId: string) {
   );
 }
 
-export async function incrementRetry(localId: string) {
+export async function incrementRetry(localId: string, message?: string) {
   const db = await getDb();
   await db.runAsync(
-    `UPDATE offline_apontamentos SET retry_count = retry_count + 1 WHERE id = ?`,
-    [localId]
+    `UPDATE offline_apontamentos SET retry_count = retry_count + 1, last_error = ? WHERE id = ?`,
+    [message ?? null, localId]
   );
+}
+
+/** Dá nova chance a um registro recusado (zera as tentativas e o erro). */
+export async function resetRetry(localId: string) {
+  const db = await getDb();
+  await db.runAsync(`UPDATE offline_apontamentos SET retry_count = 0, last_error = NULL WHERE id = ?`, [localId]);
 }
 
 export async function deleteOffline(localId: string) {

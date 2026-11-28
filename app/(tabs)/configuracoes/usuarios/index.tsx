@@ -38,13 +38,10 @@ export default function UsuariosScreen() {
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={Colors.primary} />}
         ListHeaderComponent={
-          <View style={styles.note}>
-            <Ionicons name="information-circle-outline" size={18} color={Colors.primaryDark} />
-            <Text style={styles.noteText}>
-              Para criar um novo login: Supabase → Authentication → Users → Add user (marque "Auto confirm user").
-              Ele aparece aqui como Operário, e você define o perfil e a equipe.
-            </Text>
-          </View>
+          <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/configuracoes/usuarios/new')}>
+            <Ionicons name="person-add-outline" size={18} color={Colors.primary} />
+            <Text style={styles.addText}>Novo usuário</Text>
+          </TouchableOpacity>
         }
         renderItem={({ item }) => (
           <TouchableOpacity style={styles.item} onPress={() => router.push(`/configuracoes/usuarios/${item.id}`)}>
@@ -72,6 +69,12 @@ export default function UsuariosScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   list: { padding: 12, gap: 8, paddingBottom: 80 },
+  addBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingVertical: 12, borderWidth: 1.5, borderColor: Colors.primary, borderStyle: 'dashed',
+    borderRadius: 10, marginBottom: 4,
+  },
+  addText: { color: Colors.primary, fontWeight: '600', fontSize: 14 },
   note: {
     flexDirection: 'row', gap: 8, backgroundColor: Colors.primaryLight, borderRadius: 10,
     padding: 12, marginBottom: 4,

@@ -16,6 +16,8 @@ export default function ConfiguracoesLayout() {
       <Stack.Screen name="equipes/[id]" options={{ title: 'Equipe' }} />
       <Stack.Screen name="projetos/index" options={{ title: 'Projetos' }} />
       <Stack.Screen name="projetos/[id]" options={{ title: 'Projeto' }} />
+      <Stack.Screen name="senha" options={{ title: 'Alterar senha' }} />
+      <Stack.Screen name="usuarios/new" options={{ title: 'Novo usuário' }} />
       <Stack.Screen name="usuarios/index" options={{ title: 'Usuários' }} />
       <Stack.Screen name="usuarios/[id]" options={{ title: 'Usuário' }} />
     </Stack>

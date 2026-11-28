@@ -4,6 +4,8 @@ import {
   getPendingSync,
   markSynced,
   incrementRetry,
+  resetRetry,
+  deleteOffline,
   OfflineApontamento,
 } from './offline';
 
@@ -16,6 +18,38 @@ import { getOutbox, removeOp, markRejected, CONFLICT_KEYS } from './outbox';
 /** Erro sem código do Postgres/PostgREST = falha de rede (não é culpa do registro). */
 export function isNetworkError(err: any): boolean {
   return !!err && !err.code && !err.status;
+}
+
+/** Texto claro para o motivo de o servidor ter recusado um registro. */
+export function describeSyncError(err: any): string {
+  switch (err?.code) {
+    case '42501':
+      return 'O dia está fechado (ou sem permissão). Peça a um gerente para reabrir.';
+    case '23503':
+      return 'Funcionário, projeto ou atividade não foi encontrado (pode ter sido removido).';
+    case '23502':
+      return 'Falta uma informação obrigatória (por exemplo, o projeto).';
+    case '22023':
+      return err.message;
+    default:
+      return err?.message ?? 'O servidor recusou este registro.';
+  }
+}
+
+/** Registros que o servidor recusou (ficam parados até alguém decidir). */
+export async function getRejectedApontamentos(): Promise<OfflineApontamento[]> {
+  return (await getPendingSync()).filter((i) => i.retry_count > 0);
+}
+
+export async function retryRejectedApontamentos() {
+  for (const i of await getRejectedApontamentos()) await resetRetry(i.id);
+  notifyQueueChange();
+  syncPending().catch(() => {});
+}
+
+export async function discardRejectedApontamentos() {
+  for (const i of await getRejectedApontamentos()) await deleteOffline(i.id);
+  notifyQueueChange();
 }
 
 async function syncOne(item: OfflineApontamento): Promise<'ok' | 'network' | 'rejected'> {
@@ -77,7 +111,7 @@ async function syncOne(item: OfflineApontamento): Promise<'ok' | 'network' | 're
     return 'ok';
   } catch (err: any) {
     if (isNetworkError(err)) return 'network';
-    await incrementRetry(item.id);
+    await incrementRetry(item.id, describeSyncError(err));
     return 'rejected';
   }
 }
@@ -145,7 +179,8 @@ export async function syncPending(): Promise<{ synced: number; failed: number }>
     synced += outboxResult.synced;
     failed += outboxResult.failed;
 
-    if (synced > 0) notifyQueueChange();
+    // também avisa quando houve recusa, para o aviso vermelho aparecer na hora
+    if (synced > 0 || failed > 0) notifyQueueChange();
     return { synced, failed };
   } finally {
     running = false;

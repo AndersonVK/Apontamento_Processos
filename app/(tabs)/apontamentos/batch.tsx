@@ -9,6 +9,7 @@ import { useDayLocked, LOCKED_MESSAGE } from '../../../hooks/useDayLocked';
 import { cacheGet } from '../../../lib/cache';
 import { submitApontamento, buildMeta, lastProjectKey } from '../../../lib/apontamentoService';
 import { durationMinutes } from '../../../lib/date';
+import { finalizeFieldValues } from '../../../lib/numbers';
 import { showMessage } from '../../../lib/dialog';
 import { Select } from '../../../components/ui/Select';
 import { Button } from '../../../components/ui/Button';
@@ -70,7 +71,7 @@ export default function BatchApontamentoScreen() {
     if (!start || !end || durationMinutes(start, end) === null) errs.time = 'O término deve ser depois do início';
     for (const id of remaining) {
       for (const f of fields) {
-        if (f.required && !(values[id]?.[f.id] ?? '')) errs[`${id}:${f.id}`] = 'Obrigatório';
+        if (f.required && !(finalizeFieldValues(fields, values[id] ?? {})[f.id] ?? '')) errs[`${id}:${f.id}`] = 'Obrigatório';
       }
     }
     setErrors(errs);
@@ -83,7 +84,7 @@ export default function BatchApontamentoScreen() {
     const failed: { id: string; message: string }[] = [];
     for (const id of remaining) {
       try {
-        const fv = values[id] ?? {};
+        const fv = finalizeFieldValues(fields, values[id] ?? {});
         await submitApontamento(
           {
             employee_id: id,

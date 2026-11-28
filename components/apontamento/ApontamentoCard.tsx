@@ -33,9 +33,15 @@ export function ApontamentoCard({ apontamento, onPress }: ApontamentoCardProps) 
             </View>
           </View>
           {!apontamento.synced && (
-            <View style={styles.pendingBadge}>
-              <Ionicons name="cloud-upload-outline" size={12} color={Colors.warning} />
-              <Text style={styles.pendingText}>Pendente</Text>
+            <View style={[styles.pendingBadge, apontamento.rejected && styles.rejectedBadge]}>
+              <Ionicons
+                name={apontamento.rejected ? 'alert-circle-outline' : 'cloud-upload-outline'}
+                size={12}
+                color={apontamento.rejected ? Colors.danger : Colors.warning}
+              />
+              <Text style={[styles.pendingText, apontamento.rejected && { color: Colors.danger }]}>
+                {apontamento.rejected ? 'Recusado' : 'Pendente'}
+              </Text>
             </View>
           )}
         </View>
@@ -65,6 +71,10 @@ export function ApontamentoCard({ apontamento, onPress }: ApontamentoCardProps) 
             ))}
           </View>
         )}
+
+        {apontamento.rejected && apontamento.sync_error ? (
+          <Text style={[styles.notes, { color: Colors.danger, fontStyle: 'normal' }]}>{apontamento.sync_error}</Text>
+        ) : null}
 
         {apontamento.notes ? (
           <Text style={styles.notes}>{apontamento.notes}</Text>
@@ -102,6 +112,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.warningLight,
     borderRadius: 6,
   },
+  rejectedBadge: { backgroundColor: Colors.dangerLight },
   pendingText: { fontSize: 11, color: Colors.warning, fontWeight: '600' },
   timeRow: { flexDirection: 'row', gap: 12, marginBottom: 8 },
   timeItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },

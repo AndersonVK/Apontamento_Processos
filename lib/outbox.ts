@@ -132,3 +132,18 @@ export function overlayRows<T extends Record<string, any>>(
   }
   return Array.from(map.values());
 }
+
+/** Dá nova chance às alterações que o servidor recusou (zera tentativas e erro). */
+export async function resetRejectedOps() {
+  const ops = await getOutbox();
+  let changed = false;
+  for (const o of ops) {
+    if (o.last_error || o.rejections > 0) {
+      o.rejections = 0;
+      o.last_error = undefined;
+      changed = true;
+    }
+  }
+  if (changed) await save(ops);
+  notifyQueueChange();
+}

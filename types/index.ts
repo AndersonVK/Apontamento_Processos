@@ -93,6 +93,8 @@ export interface Apontamento {
   end_time: string;
   notes: string | null;
   synced: boolean;
+  rejected?: boolean;
+  sync_error?: string | null;
   created_at: string;
   updated_at: string;
   employee?: Employee;

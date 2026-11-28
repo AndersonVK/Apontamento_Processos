@@ -20,6 +20,7 @@ export interface OfflineApontamento {
   synced: boolean;
   created_at: string;
   retry_count: number;
+  last_error?: string | null;
   meta: OfflineMeta;
 }
 
@@ -68,11 +69,19 @@ export async function markSynced(localId: string) {
   await writeAll(items.map((i) => (i.id === localId ? { ...i, synced: true } : i)));
 }
 
-export async function incrementRetry(localId: string) {
+export async function incrementRetry(localId: string, message?: string) {
   const items = await readAll();
   await writeAll(
-    items.map((i) => (i.id === localId ? { ...i, retry_count: i.retry_count + 1 } : i))
+    items.map((i) =>
+      i.id === localId ? { ...i, retry_count: i.retry_count + 1, last_error: message ?? null } : i
+    )
   );
+}
+
+/** Dá nova chance a um registro recusado (zera as tentativas e o erro). */
+export async function resetRetry(localId: string) {
+  const items = await readAll();
+  await writeAll(items.map((i) => (i.id === localId ? { ...i, retry_count: 0, last_error: null } : i)));
 }
 
 export async function deleteOffline(localId: string) {

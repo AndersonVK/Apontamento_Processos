@@ -16,7 +16,8 @@ import { Interval, fmtMin } from '../../../lib/coverage';
 import { daysAgoIso } from '../../../lib/date';
 import { confirmAction, showMessage } from '../../../lib/dialog';
 import * as day from '../../../lib/dayService';
-import { removeOp, getOutbox } from '../../../lib/outbox';
+import { removeOp, getOutbox, resetRejectedOps } from '../../../lib/outbox';
+import { retryRejectedApontamentos, discardRejectedApontamentos } from '../../../lib/sync';
 import { Colors } from '../../../constants/colors';
 import { HEADER_TOP_PADDING } from '../../../constants/layout';
 
@@ -111,8 +112,15 @@ export default function ApontamentosScreen() {
   }
 
   async function discardRejected() {
+    if (!(await confirmAction('Descartar', 'Os registros e alterações recusados serão apagados do aparelho e NÃO serão enviados. Continuar?', 'Descartar', true))) return;
     const ops = await getOutbox();
     for (const o of ops.filter((x) => x.last_error)) await removeOp(o.id);
+    await discardRejectedApontamentos();
+  }
+
+  async function retryRejected() {
+    await resetRejectedOps();
+    await retryRejectedApontamentos();
   }
 
   // líder não altera um dia já fechado (o banco também recusa); gerente/diretor sim
@@ -141,12 +149,25 @@ export default function ApontamentosScreen() {
           </Text>
         </View>
       )}
-      {roster.rejected.length > 0 && (
-        <View style={[styles.banner, styles.bannerRed]}>
-          <Text style={styles.bannerRedText}>O servidor recusou: {roster.rejected[0]}</Text>
-          <Pressable onPress={discardRejected}>
-            <Text style={styles.bannerLink}>Descartar</Text>
-          </Pressable>
+      {(roster.rejected.length > 0 || roster.rejectedRecords.length > 0) && (
+        <View style={[styles.banner, styles.bannerRed, { flexDirection: 'column', alignItems: 'stretch' }]}>
+          <Text style={styles.bannerRedText}>
+            ⚠ O servidor não aceitou {roster.rejectedRecords.length + roster.rejected.length} item(ns) feito(s) neste aparelho:
+          </Text>
+          {roster.rejectedRecords.slice(0, 3).map((r) => (
+            <Text key={r.id} style={styles.bannerRedText}>• {r.label}: {r.error}</Text>
+          ))}
+          {roster.rejected.slice(0, 2).map((m, i) => (
+            <Text key={`o${i}`} style={styles.bannerRedText}>• {m}</Text>
+          ))}
+          <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
+            <Pressable onPress={retryRejected}>
+              <Text style={styles.bannerLink}>Tentar de novo</Text>
+            </Pressable>
+            <Pressable onPress={discardRejected}>
+              <Text style={[styles.bannerLink, { color: Colors.danger }]}>Descartar</Text>
+            </Pressable>
+          </View>
         </View>
       )}
       {roster.error ? (

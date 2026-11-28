@@ -20,6 +20,8 @@ function pendingToApontamento(p: OfflineApontamento): Apontamento {
     end_time: p.end_time,
     notes: p.notes,
     synced: false,
+    rejected: p.retry_count > 0,
+    sync_error: p.last_error ?? null,
     created_at: p.created_at,
     updated_at: p.created_at,
     employee: { id: p.employee_id, name: p.meta?.employee_name ?? 'Funcionário' } as any,

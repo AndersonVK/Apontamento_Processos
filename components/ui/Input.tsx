@@ -24,6 +24,7 @@ export function Input({
   ...props
 }: InputProps) {
   const [focused, setFocused] = useState(false);
+  const { onFocus: outerFocus, onBlur: outerBlur, ...rest } = props;
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -40,10 +41,10 @@ export function Input({
           error && styles.inputError,
           props.multiline && styles.inputMultiline,
         ]}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
         placeholderTextColor={Colors.gray400}
-        {...props}
+        {...rest}
+        onFocus={(e) => { setFocused(true); outerFocus?.(e); }}
+        onBlur={(e) => { setFocused(false); outerBlur?.(e); }}
       />
       {error && <Text style={styles.errorText}>{error}</Text>}
     </View>
