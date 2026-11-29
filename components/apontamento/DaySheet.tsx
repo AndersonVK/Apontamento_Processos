@@ -5,7 +5,8 @@ import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { TimePicker } from '../ui/TimePicker';
 import { Team, TeamDay } from '../../types';
-import { durationMinutes, shortTime } from '../../lib/date';
+import { shortTime } from '../../lib/date';
+import { totalMinutes } from '../../lib/midnight';
 import { Colors } from '../../constants/colors';
 
 interface Props {
@@ -42,16 +43,16 @@ export function DaySheet({ visible, team, teamDay, onClose, onSave }: Props) {
 
   function save() {
     if (custom && !noWork) {
-      if (!start || !end || durationMinutes(start, end) === null) {
-        setError('O fim do expediente deve ser depois do início');
+      if (!start || !end || totalMinutes(start, end) === null) {
+        setError('O fim do expediente deve ser diferente do início');
         return;
       }
       if (!!bStart !== !!bEnd) {
         setError('Informe início e fim do almoço, ou deixe os dois em branco');
         return;
       }
-      if (bStart && bEnd && durationMinutes(bStart, bEnd) === null) {
-        setError('O fim do almoço deve ser depois do início');
+      if (bStart && bEnd && totalMinutes(bStart, bEnd) === null) {
+        setError('O fim do almoço deve ser diferente do início');
         return;
       }
     }

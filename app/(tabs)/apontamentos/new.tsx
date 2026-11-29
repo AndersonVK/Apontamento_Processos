@@ -14,7 +14,8 @@ import { submitApontamento, buildMeta, lastActivityKey, lastProjectKey } from '.
 import { cacheGet } from '../../../lib/cache';
 import { toMin } from '../../../lib/coverage';
 import { finalizeFieldValues } from '../../../lib/numbers';
-import { localDateIso, durationMinutes, shortTime } from '../../../lib/date';
+import { localDateIso, shortTime, addDaysIso } from '../../../lib/date';
+import { crossesMidnight, splitAcrossMidnight, splitFieldValues, totalMinutes } from '../../../lib/midnight';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useEmployees } from '../../../hooks/useEmployees';
 import { useActivities } from '../../../hooks/useActivities';
@@ -108,8 +109,8 @@ export default function NewApontamentoScreen() {
     if (!form.activity_id) errs.activity_id = 'Selecione uma atividade';
     if (!form.start_time) errs.start_time = 'Informe o horário de início';
     if (!form.end_time) errs.end_time = 'Informe o horário de término';
-    if (form.start_time && form.end_time && durationMinutes(form.start_time, form.end_time) === null) {
-      errs.end_time = 'O término deve ser depois do início';
+    if (form.start_time && form.end_time && totalMinutes(form.start_time, form.end_time) === null) {
+      errs.end_time = 'O término deve ser diferente do início';
     }
 
     const fields = selectedActivity?.fields ?? [];
@@ -124,21 +125,21 @@ export default function NewApontamentoScreen() {
   }
 
   /** Avisa de sobreposição de horário e de falta registrada. true = pode salvar. */
-  async function confirmConflicts(): Promise<boolean> {
+  async function confirmConflicts(date: string, start: string, end: string): Promise<boolean> {
     // sem internet não há o que consultar; com internet ruim, não deixa o líder esperando
     const net = await NetInfo.fetch();
     if (net.isConnected === false) return true;
     try {
       const [ap, idle, abs] = await Promise.race([
         Promise.all([
-        supabase.from('apontamentos').select('start_time, end_time').eq('employee_id', form.employee_id).eq('work_date', form.work_date),
-        supabase.from('idle_blocks').select('start_time, end_time').eq('employee_id', form.employee_id).eq('work_date', form.work_date),
-        supabase.from('absences').select('reason_type').eq('employee_id', form.employee_id).eq('work_date', form.work_date),
+        supabase.from('apontamentos').select('start_time, end_time').eq('employee_id', form.employee_id).eq('work_date', date),
+        supabase.from('idle_blocks').select('start_time, end_time').eq('employee_id', form.employee_id).eq('work_date', date),
+        supabase.from('absences').select('reason_type').eq('employee_id', form.employee_id).eq('work_date', date),
         ]),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
       ]);
-      const s0 = toMin(form.start_time);
-      const e0 = toMin(form.end_time);
+      const s0 = toMin(start);
+      const e0 = toMin(end);
       const existing = [...((ap.data as any[]) ?? []), ...((idle.error ? [] : (idle.data as any[])) ?? [])];
       const clash = existing.find((x) => {
         const xs = toMin(x.start_time);
@@ -171,18 +172,32 @@ export default function NewApontamentoScreen() {
     if (!validate() || !profile) return;
     setSaving(true);
     try {
-      if (!(await confirmConflicts())) return;
-      const meta = buildMeta(
-        employees.find((e) => e.id === form.employee_id)?.name ?? 'Funcionário',
-        selectedActivity,
-        finalizeFieldValues(selectedActivity?.fields, form.field_values),
-        projects.find((p) => p.id === form.project_id)?.name ?? 'Projeto'
-      );
-      await submitApontamento(
-        { ...form, field_values: finalizeFieldValues(selectedActivity?.fields, form.field_values) },
-        profile.id,
-        meta
-      );
+      const fields = selectedActivity?.fields;
+      const finalValues = finalizeFieldValues(fields, form.field_values);
+      const empName = employees.find((e) => e.id === form.employee_id)?.name ?? 'Funcionário';
+      const projName = projects.find((p) => p.id === form.project_id)?.name ?? 'Projeto';
+      // passou da meia-noite: dois lançamentos, um em cada dia de calendário
+      const parts = splitAcrossMidnight(form.start_time, form.end_time);
+      const valuesByPart = splitFieldValues(fields ?? [], finalValues, parts);
+      for (const part of parts) {
+        const d = part.dayOffset ? addDaysIso(form.work_date, 1) : form.work_date;
+        if (!(await confirmConflicts(d, part.start, part.end))) return;
+      }
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i];
+        const vals = valuesByPart[i];
+        await submitApontamento(
+          {
+            ...form,
+            work_date: part.dayOffset ? addDaysIso(form.work_date, 1) : form.work_date,
+            start_time: part.start,
+            end_time: part.end,
+            field_values: vals,
+          },
+          profile.id,
+          buildMeta(empName, selectedActivity, vals, projName)
+        );
+      }
 
       if (addAnother) {
         setForm((f) => ({ ...f, employee_id: '', notes: '', field_values: {} }));
@@ -281,6 +296,11 @@ export default function NewApontamentoScreen() {
             />
           </View>
         </View>
+        {crossesMidnight(form.start_time, form.end_time) && (
+          <Text style={{ fontSize: 12, color: Colors.textSecondary, lineHeight: 17 }}>
+            Passa da meia-noite: o app cria dois lançamentos ({form.start_time}–24:00 neste dia e 00:00–{form.end_time} no dia seguinte). Quantidades numéricas são divididas pelo tempo de cada dia.
+          </Text>
+        )}
 
         {selectedActivity?.fields && selectedActivity.fields.length > 0 && (
           <View style={styles.dynamicSection}>

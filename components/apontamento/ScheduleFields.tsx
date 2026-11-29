@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { TimePicker } from '../ui/TimePicker';
 import { durationMinutes } from '../../lib/date';
+import { crossesMidnight, totalMinutes } from '../../lib/midnight';
 import { Colors } from '../../constants/colors';
 
 export interface ScheduleValue {
@@ -12,15 +13,19 @@ export interface ScheduleValue {
 }
 
 export function validateSchedule(v: ScheduleValue): string {
-  if (!v.start || !v.end || durationMinutes(v.start, v.end) === null) {
-    return 'O fim do expediente deve ser depois do início';
+  // fim antes do início = turno noturno (passa da meia-noite); só não pode ser igual
+  if (!v.start || !v.end || totalMinutes(v.start, v.end) === null) {
+    return 'O fim do expediente deve ser diferente do início';
   }
+  const night = crossesMidnight(v.start, v.end);
   if (!!v.breakStart !== !!v.breakEnd) {
     return 'Informe início e fim do almoço, ou deixe os dois em branco (sem pausa)';
   }
   if (v.breakStart && v.breakEnd) {
-    if (durationMinutes(v.breakStart, v.breakEnd) === null) return 'O fim do almoço deve ser depois do início';
-    if (v.breakStart < v.start || v.breakEnd > v.end) return 'O almoço deve estar dentro do expediente';
+    if (totalMinutes(v.breakStart, v.breakEnd) === null) return 'O fim do almoço deve ser diferente do início';
+    if (!night && (durationMinutes(v.breakStart, v.breakEnd) === null || v.breakStart < v.start || v.breakEnd > v.end)) {
+      return 'O almoço deve estar dentro do expediente';
+    }
   }
   return '';
 }

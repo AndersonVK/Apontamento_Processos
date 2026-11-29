@@ -90,7 +90,7 @@ export default function EditApontamentoScreen() {
     if (!projectId) errs.project = 'Selecione um projeto';
     if (!start) errs.start = 'Informe o horário de início';
     if (!end) errs.end = 'Informe o horário de término';
-    if (start && end && durationMinutes(start, end) === null) errs.end = 'O término deve ser depois do início';
+    if (start && end && durationMinutes(start, end) === null) errs.end = 'O término deve ser depois do início. Para passar da meia-noite, apague e lance de novo (o app divide em dois dias).';
     for (const f of activity?.fields ?? []) {
       if (f.required && !finalizeFieldValues(activity?.fields, values)[f.id]) errs[f.id] = 'Campo obrigatório';
     }

@@ -23,3 +23,9 @@ Por dia, por funcionário e por equipe/líder, com exportação para Excel e PDF
 - Ambiente de teste separado do de produção.
 - iPhone (Safari): limites de armazenamento e uso offline; APK para Android.
 - Módulo Processos.
+
+## Virada de meia-noite (feito: divisão no app)
+Lançamento com término antes do início (ex.: 22:00–06:00) vira dois registros: 22:00–24:00 no dia e 00:00–06:00 no dia seguinte,
+com as quantidades numéricas divididas pelo tempo de cada dia. Jornada de equipe/funcionário noturna também é aceita.
+Ponto de atenção: se o dia seguinte já estiver fechado ou o servidor recusar a segunda parte, ela aparece no aviso vermelho
+de "recusado" (a primeira parte já foi salva).

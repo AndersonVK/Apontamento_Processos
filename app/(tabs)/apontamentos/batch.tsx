@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -8,7 +8,8 @@ import { useProjects } from '../../../hooks/useProjects';
 import { useDayLocked, LOCKED_MESSAGE } from '../../../hooks/useDayLocked';
 import { cacheGet } from '../../../lib/cache';
 import { submitApontamento, buildMeta, lastProjectKey } from '../../../lib/apontamentoService';
-import { durationMinutes } from '../../../lib/date';
+import { addDaysIso } from '../../../lib/date';
+import { crossesMidnight, splitAcrossMidnight, splitFieldValues, totalMinutes } from '../../../lib/midnight';
 import { finalizeFieldValues } from '../../../lib/numbers';
 import { showMessage } from '../../../lib/dialog';
 import { Select } from '../../../components/ui/Select';
@@ -40,6 +41,7 @@ export default function BatchApontamentoScreen() {
   const [values, setValues] = useState<Record<string, Record<string, string>>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const doneParts = useRef<Record<string, number>>({});
 
   // sugere o último projeto usado
   useEffect(() => {
@@ -68,7 +70,7 @@ export default function BatchApontamentoScreen() {
     const errs: Record<string, string> = {};
     if (!projectId) errs.project = 'Selecione um projeto';
     if (!activityId) errs.activity = 'Selecione uma atividade';
-    if (!start || !end || durationMinutes(start, end) === null) errs.time = 'O término deve ser depois do início';
+    if (!start || !end || totalMinutes(start, end) === null) errs.time = 'O término deve ser diferente do início';
     for (const id of remaining) {
       for (const f of fields) {
         if (f.required && !(finalizeFieldValues(fields, values[id] ?? {})[f.id] ?? '')) errs[`${id}:${f.id}`] = 'Obrigatório';
@@ -85,20 +87,26 @@ export default function BatchApontamentoScreen() {
     for (const id of remaining) {
       try {
         const fv = finalizeFieldValues(fields, values[id] ?? {});
-        await submitApontamento(
-          {
-            employee_id: id,
-            activity_id: activityId,
-            project_id: projectId,
-            work_date: params.work_date,
-            start_time: start,
-            end_time: end,
-            notes: '',
-            field_values: fv,
-          },
-          profile.id,
-          buildMeta(nameOf(id), activity, fv, projects.find((p) => p.id === projectId)?.name ?? 'Projeto')
-        );
+        // passou da meia-noite: dois lançamentos por funcionário (partes já salvas não se repetem)
+        const parts = splitAcrossMidnight(start, end);
+        const byPart = splitFieldValues(fields, fv, parts);
+        for (let i = doneParts.current[id] ?? 0; i < parts.length; i++) {
+          await submitApontamento(
+            {
+              employee_id: id,
+              activity_id: activityId,
+              project_id: projectId,
+              work_date: parts[i].dayOffset ? addDaysIso(params.work_date, 1) : params.work_date,
+              start_time: parts[i].start,
+              end_time: parts[i].end,
+              notes: '',
+              field_values: byPart[i],
+            },
+            profile.id,
+            buildMeta(nameOf(id), activity, byPart[i], projects.find((p) => p.id === projectId)?.name ?? 'Projeto')
+          );
+          doneParts.current[id] = i + 1;
+        }
       } catch (e: any) {
         failed.push({ id, message: e?.message ?? 'erro' });
       }
@@ -149,6 +157,11 @@ export default function BatchApontamentoScreen() {
             <TimePicker label="Término" value={end} onChange={(v) => { setEnd(v); setErrors((e) => ({ ...e, time: '' })); }} error={errors.time} required />
           </View>
         </View>
+        {crossesMidnight(start, end) && (
+          <Text style={{ fontSize: 12, color: Colors.textSecondary, lineHeight: 17 }}>
+            Passa da meia-noite: o app cria dois lançamentos ({start}–24:00 neste dia e 00:00–{end} no dia seguinte). As quantidades numéricas são divididas pelo tempo de cada dia.
+          </Text>
+        )}
 
         {activity && fields.length > 0 && (
           <View style={{ gap: 10 }}>

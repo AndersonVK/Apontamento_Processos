@@ -110,25 +110,41 @@ export function intersectIntervals(a: Interval[], b: Interval[]): Interval[] {
   return mergeIntervals(out);
 }
 
-export function expectedIntervals(schedule: Schedule): Interval[] {
+/** Jornada como trechos do dia de calendário. Turno noturno (fim < início, ex.: 22:00–06:00)
+ *  vira 00:00–06:00 (final do turno da noite anterior) + 22:00–24:00. */
+export function scheduleWindows(schedule: Schedule): Interval[] {
   const s = toMin(schedule.start);
   const e = toMin(schedule.end);
-  if (s === null || e === null || e <= s) return [];
+  if (s === null || e === null || s === e) return [];
+  return e > s ? [{ start: s, end: e }] : [{ start: 0, end: e }, { start: s, end: 1440 }].filter((i) => i.end > i.start);
+}
+
+export function crossesMidnightSchedule(schedule: Schedule): boolean {
+  const s = toMin(schedule.start);
+  const e = toMin(schedule.end);
+  return s !== null && e !== null && e < s;
+}
+
+export function expectedIntervals(schedule: Schedule): Interval[] {
+  const windows = scheduleWindows(schedule);
+  if (windows.length === 0) return [];
   const bs = toMin(schedule.breakStart);
   const be = toMin(schedule.breakEnd);
-  const window: Interval[] = [{ start: s, end: e }];
-  if (bs !== null && be !== null && be > bs) {
-    return subtractIntervals(window, [{ start: bs, end: be }]);
+  if (bs !== null && be !== null && be !== bs) {
+    const cuts: Interval[] = be > bs ? [{ start: bs, end: be }] : [{ start: 0, end: be }, { start: bs, end: 1440 }];
+    return subtractIntervals(windows, mergeIntervals(cuts));
   }
-  return window;
+  return windows;
 }
 
 export function analyze(schedule: Schedule, blocks: Block[], expectedOverride?: Interval[]): Analysis {
   // expectedOverride: horário esperado definido de fora (ex.: horas emprestadas), sem almoço
   const expected = expectedOverride ? mergeIntervals(expectedOverride) : expectedIntervals(schedule);
-  const s = expectedOverride ? (expected[0]?.start ?? 0) : (toMin(schedule.start) ?? 0);
-  const e = expectedOverride ? (expected[expected.length - 1]?.end ?? 0) : (toMin(schedule.end) ?? 0);
+  const night = !expectedOverride && crossesMidnightSchedule(schedule);
+  const s = expectedOverride ? (expected[0]?.start ?? 0) : night ? 0 : (toMin(schedule.start) ?? 0);
+  const e = expectedOverride ? (expected[expected.length - 1]?.end ?? 0) : night ? 1440 : (toMin(schedule.end) ?? 0);
   const window: Interval = { start: s, end: e };
+  const windows = expectedOverride || !night ? [window] : scheduleWindows(schedule);
 
   const intervals: Interval[] = blocks
     .map((b) => ({ start: toMin(b.start), end: toMin(b.end) }))
@@ -148,7 +164,7 @@ export function analyze(schedule: Schedule, blocks: Block[], expectedOverride?: 
     }
   }
 
-  const outside = subtractIntervals(union, [window]);
+  const outside = subtractIntervals(union, windows);
 
   return {
     window,
