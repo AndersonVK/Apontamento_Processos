@@ -29,13 +29,15 @@ interface Props {
   onAdd: (gap?: Interval) => void;
   onJustify: (gap?: Interval) => void;
   onAbsence: () => void;
+  onLend: () => void;
+  onDeleteLoan: (id: string) => void;
   onDeleteIdle: (id: string) => void;
   readOnly?: boolean;
 }
 
 export function RosterRowCard({
   row, expanded, onToggle, selectMode, selected, canOpenRecord, onOpenRecord,
-  onAdd, onJustify, onAbsence, onDeleteIdle, readOnly = false,
+  onAdd, onJustify, onAbsence, onLend, onDeleteLoan, onDeleteIdle, readOnly = false,
 }: Props) {
   const st = STATUS[row.status];
   const { analysis } = row;
@@ -71,7 +73,7 @@ export function RosterRowCard({
         <View style={{ flex: 1 }}>
           <Text style={styles.name} numberOfLines={1}>{row.employee.name}</Text>
           {row.borrowed && (
-            <Text style={styles.borrowed}>Emprestado{row.employee.teamName ? ` de ${row.employee.teamName}` : ''}</Text>
+            <Text style={styles.borrowed}>Emprestado{row.employee.teamName ? ` de ${row.employee.teamName}` : ''}{row.loansIn.length ? ` · ${row.loansIn.map((l) => `${l.start}–${l.end}`).join(' e ')}` : ''}</Text>
           )}
         </View>
         <View style={[styles.chip, { backgroundColor: st.bg }]}>
@@ -122,6 +124,20 @@ export function RosterRowCard({
             );
           })}
 
+          {row.loansOut.map((l) => (
+            <View key={l.id} style={styles.rec}>
+              <View style={[styles.recDot, { backgroundColor: '#2563eb' }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.recTitle}>{l.start}–{l.end} · Emprestado para {l.toName}</Text>
+              </View>
+              {!readOnly && (
+                <Pressable onPress={() => onDeleteLoan(l.id)} hitSlop={8}>
+                  <Ionicons name="trash-outline" size={18} color={Colors.danger} />
+                </Pressable>
+              )}
+            </View>
+          ))}
+
           {row.idle.map((b) => (
             <View key={b.id} style={styles.rec}>
               <View style={[styles.recDot, { backgroundColor: IDLE_COLOR }]} />
@@ -162,7 +178,12 @@ export function RosterRowCard({
             )}
             {row.status !== 'absent' && (
               <Pressable style={styles.act} onPress={() => onJustify()}>
-                <Text style={styles.actText}>Justificar horário</Text>
+                <Text style={styles.actText}>Justificar</Text>
+              </Pressable>
+            )}
+            {!row.borrowed && row.status !== 'absent' && (
+              <Pressable style={styles.act} onPress={onLend}>
+                <Text style={styles.actText}>Emprestar</Text>
               </Pressable>
             )}
             <Pressable style={styles.act} onPress={onAbsence}>

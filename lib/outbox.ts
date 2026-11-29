@@ -4,7 +4,7 @@ import { notifyQueueChange } from './events';
 // Fila genérica de alterações (faltas, lacunas justificadas, dia da equipe).
 // Tudo é gravado aqui primeiro: a tela atualiza na hora e o envio acontece quando há rede.
 
-export type OutboxTable = 'absences' | 'idle_blocks' | 'team_days';
+export type OutboxTable = 'absences' | 'idle_blocks' | 'team_days' | 'employee_loans';
 
 export interface OutboxOp {
   id: string;
@@ -23,6 +23,7 @@ export const CONFLICT_KEYS: Record<OutboxTable, string> = {
   absences: 'employee_id,work_date',
   idle_blocks: 'id',
   team_days: 'team_id,work_date',
+  employee_loans: 'id',
 };
 
 const KEY = 'outbox_ops';

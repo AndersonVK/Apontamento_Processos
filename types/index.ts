@@ -157,4 +157,16 @@ export interface TeamDay {
   break_end: string | null;
   closed_at: string | null;
   closed_by: string | null;
+  reopened_reason?: string | null;
+}
+
+export interface Loan {
+  id: string;
+  employee_id: string;
+  work_date: string;
+  start_time: string;
+  end_time: string;
+  from_team_id: string | null;
+  to_team_id: string;
+  created_by?: string | null;
 }

@@ -123,10 +123,11 @@ export function expectedIntervals(schedule: Schedule): Interval[] {
   return window;
 }
 
-export function analyze(schedule: Schedule, blocks: Block[]): Analysis {
-  const expected = expectedIntervals(schedule);
-  const s = toMin(schedule.start) ?? 0;
-  const e = toMin(schedule.end) ?? 0;
+export function analyze(schedule: Schedule, blocks: Block[], expectedOverride?: Interval[]): Analysis {
+  // expectedOverride: horário esperado definido de fora (ex.: horas emprestadas), sem almoço
+  const expected = expectedOverride ? mergeIntervals(expectedOverride) : expectedIntervals(schedule);
+  const s = expectedOverride ? (expected[0]?.start ?? 0) : (toMin(schedule.start) ?? 0);
+  const e = expectedOverride ? (expected[expected.length - 1]?.end ?? 0) : (toMin(schedule.end) ?? 0);
   const window: Interval = { start: s, end: e };
 
   const intervals: Interval[] = blocks

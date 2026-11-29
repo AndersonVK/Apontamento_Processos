@@ -68,9 +68,36 @@ export async function setTeamDay(
 }
 
 export async function closeDay(teamId: string, date: string, byProfileId: string) {
-  await setTeamDay(teamId, date, { closed_at: new Date().toISOString(), closed_by: byProfileId });
+  await setTeamDay(teamId, date, { closed_at: new Date().toISOString(), closed_by: byProfileId, reopened_reason: null });
 }
 
 export async function reopenDay(teamId: string, date: string) {
-  await setTeamDay(teamId, date, { closed_at: null, closed_by: null });
+  await setTeamDay(teamId, date, { closed_at: null, closed_by: null, reopened_reason: null });
+}
+
+export async function addLoan(args: {
+  employeeId: string;
+  date: string;
+  start: string;
+  end: string;
+  fromTeamId: string | null;
+  toTeamId: string;
+  createdBy: string;
+}) {
+  await enqueueUpsert('employee_loans', {
+    id: newId(),
+    employee_id: args.employeeId,
+    work_date: args.date,
+    start_time: args.start,
+    end_time: args.end,
+    from_team_id: args.fromTeamId,
+    to_team_id: args.toTeamId,
+    created_by: args.createdBy,
+  });
+  flush();
+}
+
+export async function deleteLoan(id: string) {
+  await enqueueDelete('employee_loans', { id });
+  flush();
 }

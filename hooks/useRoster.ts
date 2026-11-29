@@ -14,8 +14,12 @@ import {
   analyze,
   dayStatus,
   DEFAULT_SCHEDULE,
+  Interval,
+  toMin,
+  mergeIntervals,
+  subtractIntervals,
 } from '../lib/coverage';
-import { Absence, Employee, IdleBlock, Team, TeamDay } from '../types';
+import { Absence, Employee, IdleBlock, Loan, Team, TeamDay } from '../types';
 
 export interface RosterRecord {
   id: string;
@@ -43,6 +47,20 @@ export interface RosterRow {
   status: DayStatus;
   lastActivityId: string | null;
   lastProjectId: string | null;
+  /** horas emprestadas PARA OUTRA equipe (funcionário da equipe exibida) */
+  loansOut: LoanView[];
+  /** horas emprestadas PARA ESTA equipe (funcionário de outra equipe): só esse horário é cobrado */
+  loansIn: LoanView[];
+}
+
+export interface LoanView {
+  id: string;
+  start: string;
+  end: string;
+  fromTeamId: string | null;
+  toTeamId: string;
+  fromName: string;
+  toName: string;
 }
 
 export interface RosterSummary {
@@ -53,6 +71,8 @@ export interface RosterSummary {
   absent: number;
   noWork: number;
   overlaps: number;
+  /** funcionários (da equipe ou emprestados com horário) ainda sem a jornada resolvida */
+  unresolved: number;
 }
 
 /** Funcionário NAQUELE dia: equipe e jornada vindas do histórico (resolvidas pelo banco). */
@@ -79,6 +99,8 @@ interface Bundle {
   absences: Absence[];
   idle: IdleBlock[];
   teamDay: TeamDay | null;
+  loans: Loan[];
+  teams: { id: string; name: string }[];
 }
 
 function scheduleOf(emp: DayEmployee | undefined): Schedule {
@@ -93,7 +115,7 @@ function scheduleOf(emp: DayEmployee | undefined): Schedule {
 }
 
 const EMPTY_SUMMARY: RosterSummary = {
-  total: 0, complete: 0, partial: 0, none: 0, absent: 0, noWork: 0, overlaps: 0,
+  total: 0, complete: 0, partial: 0, none: 0, absent: 0, noWork: 0, overlaps: 0, unresolved: 0,
 };
 
 function isMissingTable(err: any): boolean {
@@ -111,7 +133,7 @@ async function fetchBundle(
     if (/PGRST202|42883|Could not find the function|does not exist/i.test(`${error.code} ${error.message}`)) {
       return {
         needsMigration: true,
-        bundle: { team: null, employees: [], apontamentos: [], absences: [], idle: [], teamDay: null },
+        bundle: { team: null, employees: [], apontamentos: [], absences: [], idle: [], teamDay: null, loans: [], teams: [] },
       };
     }
     throw error;
@@ -126,6 +148,8 @@ async function fetchBundle(
       absences: r.absences ?? [],
       idle: r.idle ?? [],
       teamDay: r.team_day ?? null,
+      loans: r.loans ?? [],
+      teams: r.teams ?? [],
     },
   };
 }
@@ -143,6 +167,7 @@ export function useRoster(teamId: string | null, date: string) {
   const [summary, setSummary] = useState<RosterSummary>(EMPTY_SUMMARY);
   const [team, setTeam] = useState<Team | null>(null);
   const [teamDay, setTeamDay] = useState<TeamDay | null>(null);
+  const [teams, setTeams] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
@@ -164,6 +189,20 @@ export function useRoster(teamId: string | null, date: string) {
 
       const absences = overlayRows(bundle.absences, 'absences', ops).filter((a) => a.work_date === date);
       const idleAll = overlayRows(bundle.idle, 'idle_blocks', ops).filter((b) => b.work_date === date);
+      const loansAll = overlayRows((bundle.loans ?? []) as Loan[], 'employee_loans', ops).filter(
+        (l) => l.work_date === date
+      );
+      const teamName = (id: string | null) =>
+        id ? (id === bundle.team?.id ? bundle.team?.name : bundle.teams?.find((t) => t.id === id)?.name) ?? 'outra equipe' : 'sem equipe';
+      const toView = (l: Loan): LoanView => ({
+        id: l.id,
+        start: shortTime(l.start_time),
+        end: shortTime(l.end_time),
+        fromTeamId: l.from_team_id ?? null,
+        toTeamId: l.to_team_id,
+        fromName: teamName(l.from_team_id ?? null),
+        toName: teamName(l.to_team_id),
+      });
       const dayRows = overlayRows(bundle.teamDay ? [bundle.teamDay] : [], 'team_days', ops).filter(
         (d) => d.team_id === teamId && d.work_date === date
       );
@@ -233,9 +272,13 @@ export function useRoster(teamId: string | null, date: string) {
         );
 
       const teamMemberIds = new Set(bundle.employees.filter((e) => e.is_member).map((e) => e.id));
+      const loanInIds = Array.from(
+        new Set(loansAll.filter((l) => l.to_team_id === teamId && !teamMemberIds.has(l.employee_id)).map((l) => l.employee_id))
+      );
       const order = [
         ...bundle.employees.filter((e) => e.is_member).map((e) => e.id),
-        ...Array.from(recordsByEmp.keys()).filter((id) => !teamMemberIds.has(id)),
+        ...loanInIds,
+        ...Array.from(recordsByEmp.keys()).filter((id) => !teamMemberIds.has(id) && !loanInIds.includes(id)),
       ];
 
       const built: RosterRow[] = order.map((empId) => {
@@ -262,11 +305,23 @@ export function useRoster(teamId: string | null, date: string) {
           ...records.map((r) => ({ start: r.start, end: r.end, kind: 'work' as const })),
           ...idle.map((b) => ({ start: b.start_time, end: b.end_time, kind: 'idle' as const })),
         ];
-        const analysis = analyze(schedule, blocks);
+        const loansOut = isMember
+          ? loansAll.filter((l) => l.employee_id === empId && l.to_team_id !== teamId).map(toView)
+          : [];
+        const loansIn = !isMember
+          ? loansAll.filter((l) => l.employee_id === empId && l.to_team_id === teamId).map(toView)
+          : [];
+        const toInterval = (l: LoanView): Interval => ({ start: toMin(l.start) ?? 0, end: toMin(l.end) ?? 0 });
+        // emprestado para esta equipe: cobra só o horário emprestado (sem almoço)
+        const analysis = analyze(schedule, blocks, loansIn.length ? loansIn.map(toInterval) : undefined);
+        // emprestado para outra equipe: esse horário fica por conta da outra equipe (não é lacuna)
+        if (loansOut.length) {
+          analysis.gaps = subtractIntervals(analysis.gaps, mergeIntervals(loansOut.map(toInterval)));
+        }
         const status = dayStatus({
           noWork: isMember && !!day?.no_work,
-          absent: !!absence,
-          blockCount: blocks.length,
+          absent: isMember && !!absence,
+          blockCount: blocks.length + loansOut.length,
           analysis,
         });
         const mine = records.filter((r) => r.mine);
@@ -286,6 +341,8 @@ export function useRoster(teamId: string | null, date: string) {
           status,
           lastActivityId: mine.length ? mine[mine.length - 1].activityId : null,
           lastProjectId: mine.length ? mine[mine.length - 1].projectId : null,
+          loansOut,
+          loansIn,
         };
       });
 
@@ -298,10 +355,14 @@ export function useRoster(teamId: string | null, date: string) {
         absent: members.filter((r) => r.status === 'absent').length,
         noWork: members.filter((r) => r.status === 'no_work').length,
         overlaps: built.filter((r) => r.analysis.overlaps.length > 0).length,
+        unresolved: built.filter(
+          (r) => (!r.borrowed || r.loansIn.length > 0) && (r.status === 'none' || r.status === 'partial')
+        ).length,
       });
       setRows(built);
       setTeam(bundle.team);
       setTeamDay(day);
+      setTeams(bundle.teams ?? []);
       setQueuedCount(pending.filter((p) => !serverLocalIds.has(p.id)).length + ops.length);
       setRejected(ops.filter((o) => o.last_error).map((o) => o.last_error as string));
       // registros recusados pelo servidor, de QUALQUER dia (não podem ficar invisíveis)
@@ -367,6 +428,8 @@ export function useRoster(teamId: string | null, date: string) {
           absences: [],
           idle: [],
           teamDay: null,
+          loans: [],
+          teams: [],
         });
       }
       setLoading(false);
@@ -403,7 +466,7 @@ export function useRoster(teamId: string | null, date: string) {
   );
 
   return {
-    rows, summary, team, teamDay, loading, error, offline, needsMigration,
+    rows, summary, team, teamDay, teams, loading, error, offline, needsMigration,
     queuedCount, rejected, rejectedRecords, reload: load,
   };
 }

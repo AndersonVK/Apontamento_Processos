@@ -10,6 +10,8 @@ import { DateBar } from '../../../components/apontamento/DateBar';
 import { CalendarSheet } from '../../../components/apontamento/CalendarSheet';
 import { AbsenceSheet } from '../../../components/apontamento/AbsenceSheet';
 import { IdleSheet } from '../../../components/apontamento/IdleSheet';
+import { LoanSheet } from '../../../components/apontamento/LoanSheet';
+import { useOpenDays } from '../../../hooks/useOpenDays';
 import { DaySheet } from '../../../components/apontamento/DaySheet';
 import { Select } from '../../../components/ui/Select';
 import { Interval, fmtMin } from '../../../lib/coverage';
@@ -35,6 +37,7 @@ export default function ApontamentosScreen() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [absenceFor, setAbsenceFor] = useState<RosterRow | null>(null);
   const [idleFor, setIdleFor] = useState<{ row: RosterRow; gap?: Interval } | null>(null);
+  const [loanFor, setLoanFor] = useState<{ row: RosterRow; gap?: Interval } | null>(null);
   const [daySheet, setDaySheet] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
 
@@ -44,6 +47,8 @@ export default function ApontamentosScreen() {
   const teamId = isManager ? teamPick || profile?.team_id || overview[0]?.id || null : profile?.team_id ?? null;
   const roster = useRoster(teamId, date);
   const { rows, summary, team, teamDay } = roster;
+
+  const openDays = useOpenDays(teamId, `${date}:${teamDay?.closed_at ?? ''}`).filter((d) => d !== date);
 
   useFocusEffect(useCallback(() => { roster.reload(); }, [roster.reload]));
 
@@ -110,6 +115,17 @@ export default function ApontamentosScreen() {
       showMessage(
         'Ainda há envios pendentes',
         `Há ${waiting} registro(s) deste dia ainda neste aparelho, sem enviar. Espere enviar (precisa de internet) ou resolva os recusados antes de fechar o dia.`
+      );
+      return;
+    }
+    // líder só fecha com todo mundo resolvido (lançar, justificar, falta ou emprestar); gerente/diretor podem fechar mesmo assim
+    if (profile.role === 'leader' && summary.unresolved > 0) {
+      const names = rows
+        .filter((r) => (!r.borrowed || r.loansIn.length > 0) && (r.status === 'none' || r.status === 'partial'))
+        .map((r) => `${r.employee.name} (${r.status === 'none' ? 'sem apontamento' : 'parcial'})`);
+      showMessage(
+        'Ainda há pendências',
+        `Resolva antes de fechar o dia: ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` e mais ${names.length - 6}` : ''}.\n\nUse Lançar, Justificar, Falta ou Emprestar.`
       );
       return;
     }
@@ -210,6 +226,22 @@ export default function ApontamentosScreen() {
             </Pressable>
           )}
         </View>
+      )}
+
+      {teamDay?.reopened_reason && !teamDay?.closed_at && (
+        <View style={[styles.banner, styles.bannerGray]}>
+          <Text style={styles.bannerGrayText}>{teamDay.reopened_reason}. Complete e feche o dia de novo.</Text>
+        </View>
+      )}
+      {openDays.length > 0 && (
+        <Pressable style={[styles.banner, styles.bannerGray]} onPress={() => setDate(openDays[0])}>
+          <Text style={styles.bannerGrayText}>
+            {openDays.length === 1 ? '1 dia anterior em aberto' : `${openDays.length} dias anteriores em aberto`}:{' '}
+            {openDays.slice(0, 4).map((d) => d.split('-').reverse().slice(0, 2).join('/')).join(', ')}
+            {openDays.length > 4 ? '…' : ''}
+          </Text>
+          <Text style={styles.bannerLink}>Abrir</Text>
+        </Pressable>
       )}
 
       {summary.total > 0 && !teamDay?.no_work && (
@@ -321,6 +353,10 @@ export default function ApontamentosScreen() {
                   onAdd={(gap) => openAdd(item.row, gap)}
                   onJustify={(gap) => setIdleFor({ row: item.row, gap })}
                   onAbsence={() => setAbsenceFor(item.row)}
+                  onLend={() => setLoanFor({ row: item.row })}
+                  onDeleteLoan={async (id) => {
+                    if (await confirmAction('Desfazer', 'Desfazer este empréstimo?', 'Desfazer', true)) day.deleteLoan(id);
+                  }}
                   onDeleteIdle={async (id) => {
                     if (await confirmAction('Remover', 'Remover esta justificativa de horário?', 'Remover', true)) {
                       day.deleteIdleBlock(id);
@@ -402,6 +438,28 @@ export default function ApontamentosScreen() {
           if (!idleFor || !profile) return;
           await day.addIdleBlock({ employeeId: idleFor.row.employee.id, date, start, end, reason, note, createdBy: profile.id });
           setIdleFor(null);
+        }}
+      />
+
+      <LoanSheet
+        visible={!!loanFor}
+        employeeName={loanFor?.row.employee.name ?? ''}
+        teams={roster.teams.filter((t) => t.id !== (loanFor?.row.employee.teamId ?? teamId))}
+        defaultStart={loanFor?.row.analysis.gaps[0] ? fmtMin(loanFor.row.analysis.gaps[0].start) : loanFor?.row.schedule.start ?? ''}
+        defaultEnd={loanFor?.row.analysis.gaps[0] ? fmtMin(loanFor.row.analysis.gaps[0].end) : loanFor?.row.schedule.end ?? ''}
+        onClose={() => setLoanFor(null)}
+        onSave={async (toTeamId, start, end) => {
+          if (!loanFor || !profile) return;
+          await day.addLoan({
+            employeeId: loanFor.row.employee.id,
+            date,
+            start,
+            end,
+            fromTeamId: loanFor.row.employee.teamId,
+            toTeamId,
+            createdBy: profile.id,
+          });
+          setLoanFor(null);
         }}
       />
 
