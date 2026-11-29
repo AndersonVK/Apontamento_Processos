@@ -12,10 +12,11 @@ interface Props {
   minDate?: string;
   label?: string;
   hint?: string;
+  error?: string;
 }
 
 /** "A partir de: hoje" — escolha da data em que uma mudança passa a valer. */
-export function EffectiveDateField({ value, onChange, minDate, label = 'A partir de', hint }: Props) {
+export function EffectiveDateField({ value, onChange, minDate, label = 'A partir de', hint, error }: Props) {
   const [open, setOpen] = useState(false);
   const today = localDateIso();
   return (
@@ -23,16 +24,17 @@ export function EffectiveDateField({ value, onChange, minDate, label = 'A partir
       <Text style={styles.label}>{label}</Text>
       <Pressable style={styles.btn} onPress={() => setOpen(true)} accessibilityLabel="Escolher a data da mudança">
         <Ionicons name="calendar-outline" size={16} color={Colors.primary} />
-        <Text style={styles.value}>{value === today ? `hoje (${formatDateLabel(value)})` : formatDateLabel(value)}</Text>
+        <Text style={[styles.value, !value && { color: Colors.gray400, fontWeight: '400' }]}>{!value ? 'Escolher a data...' : value === today ? `hoje (${formatDateLabel(value)})` : formatDateLabel(value)}</Text>
         <Ionicons name="chevron-down" size={14} color={Colors.gray400} />
       </Pressable>
+      {error ? <Text style={{ fontSize: 12, color: Colors.danger, fontWeight: '600' }}>{error}</Text> : null}
       <Text style={styles.hint}>
         {hint ?? 'A mudança vale desta data em diante; dias anteriores não são alterados.'}
         {minDate ? ` Dias até ${formatDateLabel(addDaysIso(minDate, -1))} já estão fechados.` : ''}
       </Text>
       <CalendarSheet
         visible={open}
-        selected={value}
+        selected={value || today}
         teamId={null}
         showMarks={false}
         minDate={minDate}

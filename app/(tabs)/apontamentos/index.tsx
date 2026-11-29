@@ -11,6 +11,8 @@ import { CalendarSheet } from '../../../components/apontamento/CalendarSheet';
 import { AbsenceSheet } from '../../../components/apontamento/AbsenceSheet';
 import { IdleSheet } from '../../../components/apontamento/IdleSheet';
 import { LoanSheet } from '../../../components/apontamento/LoanSheet';
+import { BorrowSheet } from '../../../components/apontamento/BorrowSheet';
+import { useEmployees } from '../../../hooks/useEmployees';
 import { useOpenDays } from '../../../hooks/useOpenDays';
 import { DaySheet } from '../../../components/apontamento/DaySheet';
 import { Select } from '../../../components/ui/Select';
@@ -38,6 +40,7 @@ export default function ApontamentosScreen() {
   const [absenceFor, setAbsenceFor] = useState<RosterRow | null>(null);
   const [idleFor, setIdleFor] = useState<{ row: RosterRow; gap?: Interval } | null>(null);
   const [loanFor, setLoanFor] = useState<{ row: RosterRow; gap?: Interval } | null>(null);
+  const [borrowOpen, setBorrowOpen] = useState(false);
   const [daySheet, setDaySheet] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
 
@@ -48,6 +51,7 @@ export default function ApontamentosScreen() {
   const roster = useRoster(teamId, date);
   const { rows, summary, team, teamDay } = roster;
 
+  const { employees: allEmployees } = useEmployees(false);
   const openDays = useOpenDays(teamId, `${date}:${teamDay?.closed_at ?? ''}`).filter((d) => d !== date);
 
   useFocusEffect(useCallback(() => { roster.reload(); }, [roster.reload]));
@@ -291,11 +295,8 @@ export default function ApontamentosScreen() {
           <Text style={styles.subtitle}>{team?.name ?? 'Apontamentos'}</Text>
         </View>
         {canAdd && !locked && (
-          <TouchableOpacity
-            style={styles.addBtn}
-            onPress={() => router.push({ pathname: '/apontamentos/new', params: { work_date: date } })}
-          >
-            <Ionicons name="add" size={22} color={Colors.white} />
+          <TouchableOpacity style={styles.addBtn} onPress={() => setBorrowOpen(true)} accessibilityLabel="Pegar emprestado">
+            <Ionicons name="person-add-outline" size={20} color={Colors.white} />
           </TouchableOpacity>
         )}
       </View>
@@ -438,6 +439,23 @@ export default function ApontamentosScreen() {
           if (!idleFor || !profile) return;
           await day.addIdleBlock({ employeeId: idleFor.row.employee.id, date, start, end, reason, note, createdBy: profile.id });
           setIdleFor(null);
+        }}
+      />
+
+      <BorrowSheet
+        visible={borrowOpen}
+        teamName={team?.name ?? 'a equipe'}
+        options={allEmployees
+          .filter((e) => e.active && !rows.some((r) => r.employee.id === e.id))
+          .map((e) => ({ id: e.id, name: e.name, teamName: e.team?.name ?? null }))}
+        defaultStart={team?.shift_start ? team.shift_start.slice(0, 5) : '07:00'}
+        defaultEnd={team?.shift_end ? team.shift_end.slice(0, 5) : '17:00'}
+        onClose={() => setBorrowOpen(false)}
+        onSave={async (employeeId, start, end) => {
+          if (!teamId || !profile) return;
+          const emp = allEmployees.find((e) => e.id === employeeId);
+          await day.addLoan({ employeeId, date, start, end, fromTeamId: emp?.team_id ?? null, toTeamId: teamId, createdBy: profile.id });
+          setBorrowOpen(false);
         }}
       />
 

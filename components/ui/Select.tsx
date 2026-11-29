@@ -26,6 +26,7 @@ interface SelectProps {
   error?: string;
   containerStyle?: ViewStyle;
   required?: boolean;
+  disabled?: boolean;
 }
 
 export function Select({
@@ -37,6 +38,7 @@ export function Select({
   error,
   containerStyle,
   required,
+  disabled,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -55,7 +57,8 @@ export function Select({
         </Text>
       )}
       <TouchableOpacity
-        style={[styles.trigger, error && styles.triggerError]}
+        style={[styles.trigger, error && styles.triggerError, disabled && { opacity: 0.6 }]}
+        disabled={disabled}
         onPress={() => { setQuery(''); setOpen(true); }}
         activeOpacity={0.7}
       >

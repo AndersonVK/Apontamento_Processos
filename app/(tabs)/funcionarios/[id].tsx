@@ -246,7 +246,7 @@ export default function EditFuncionarioScreen() {
           onChange={setTeamId}
         />
         {isFirstAssignment && (
-          <Text style={styles.note}>Primeira equipe deste funcionário: vale desde o início, sem data.</Text>
+          <Text style={styles.note}>Primeira equipe deste funcionário: vale desde a data de início{employee?.start_date ? ` (${employee.start_date.split('-').reverse().join('/')})` : ''}.</Text>
         )}
 
         <CheckRow

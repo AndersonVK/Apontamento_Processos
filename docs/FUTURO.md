@@ -1,0 +1,25 @@
+# Para o futuro (anotado, ainda não feito)
+
+## Página de inconsistências (para o líder/gerente conferir)
+Uma tela que lista o que merece uma segunda olhada, em vez de o sistema recusar o lançamento:
+- **Valores fora do padrão**: por exemplo, quem costuma colher 50 caixas e aparece com 500 num apontamento (comparar com a média da pessoa/atividade).
+- **Horários sobrepostos** entre líderes diferentes no mesmo funcionário (hoje só aparece o aviso na chamada).
+- **Falta junto com horas lançadas** no mesmo funcionário e dia.
+- **Falta marcada por dois líderes** (o último a gravar sobrescreve o motivo; o histórico fica no registro de alterações).
+- Dia fechado que foi alterado depois (gerente/diretor), usando o registro de alterações.
+
+## Registro de alterações (`audit_log`)
+O banco já grava quem, quando, o valor antigo e o novo de apontamentos, faltas, horários parados, dias da equipe,
+empréstimos, funcionários, equipes, projetos, atividades e perfis. Falta criar as telas para consultar.
+
+## Relatórios
+Por dia, por funcionário e por equipe/líder, com exportação para Excel e PDF. O banco já tem as views
+`report_apontamentos`, `report_field_values` e `report_absences`. Decidir: horas "por equipe" usam a equipe do líder
+(onde o trabalho foi feito) ou a equipe de origem do funcionário (as duas já ficam gravadas).
+
+## Outros itens em aberto
+- Turno que cruza a meia-noite (ver sugestões combinadas).
+- CPF: tirar das listas, restringir a diretor/gerente e limpar dados locais ao sair.
+- Ambiente de teste separado do de produção.
+- iPhone (Safari): limites de armazenamento e uso offline; APK para Android.
+- Módulo Processos.

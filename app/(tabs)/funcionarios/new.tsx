@@ -20,6 +20,9 @@ import { Colors } from '../../../constants/colors';
 import { formatCpf, onlyDigits, cpfError } from '../../../lib/cpf';
 import { notifyEmployeesChanged } from '../../../lib/events';
 import { showMessage, confirmAction } from '../../../lib/dialog';
+import { EffectiveDateField } from '../../../components/apontamento/EffectiveDateField';
+import { useChangeMinDate } from '../../../hooks/useChangeMinDate';
+import { localDateIso } from '../../../lib/date';
 
 export default function NewFuncionarioScreen() {
   const router = useRouter();
@@ -27,6 +30,8 @@ export default function NewFuncionarioScreen() {
   const [registration, setRegistration] = useState('');
   const [cpf, setCpf] = useState('');
   const [teamId, setTeamId] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const minDate = useChangeMinDate([teamId || null]);
   const [custom, setCustom] = useState(false);
   const [schedule, setSchedule] = useState<ScheduleValue>({ start: '07:00', end: '17:00', breakStart: '12:00', breakEnd: '13:00' });
   const [scheduleError, setScheduleError] = useState('');
@@ -43,6 +48,10 @@ export default function NewFuncionarioScreen() {
   async function handleSave() {
     const errs: Record<string, string> = {};
     if (!name.trim()) errs.name = 'Nome obrigatório';
+    if (!startDate) errs.start = 'Informe a data de início';
+    else if (teamId && minDate && startDate < minDate) {
+      errs.start = `Os dias até ${minDate.split('-').reverse().slice(0, 2).join('/')} desta equipe já estão fechados (ou o de hoje). Escolha uma data posterior ou reabra o dia.`;
+    }
     const ce = cpfError(cpf);
     if (ce) errs.cpf = ce;
     if (Object.keys(errs).length) { setErrors(errs); return; }
@@ -54,6 +63,7 @@ export default function NewFuncionarioScreen() {
     setSaving(true);
     const { error } = await supabase.from('employees').insert({
       name: name.trim(),
+      start_date: startDate,
       registration: registration.trim() || null,
       team_id: teamId || null,
       ...(onlyDigits(cpf) ? { cpf: onlyDigits(cpf) } : {}),
@@ -69,7 +79,7 @@ export default function NewFuncionarioScreen() {
         : {}),
     });
     if (error) {
-      showMessage('Erro', error.code === '23505' ? 'Já existe um funcionário com este CPF.' : error.message);
+      showMessage('Erro', error.code === '23505' ? 'Já existe um funcionário com este CPF.' : error.code === '23502' ? 'Informe a data de início.' : error.message);
     } else {
       notifyEmployeesChanged();
       router.back();
@@ -115,6 +125,15 @@ export default function NewFuncionarioScreen() {
           options={teams.map((t) => ({ label: t.name, value: t.id }))}
           value={teamId}
           onChange={setTeamId}
+        />
+
+        <EffectiveDateField
+          label="Data de início *"
+          value={startDate}
+          onChange={(v) => { setStartDate(v); setErrors((e) => ({ ...e, start: '' })); }}
+          minDate={teamId && minDate && minDate <= localDateIso() ? minDate : undefined}
+          error={errors.start}
+          hint="A partir desta data o funcionário entra na chamada da equipe. Se for uma data passada, os dias até hoje ficam com apontamentos a fazer."
         />
 
         <CheckRow

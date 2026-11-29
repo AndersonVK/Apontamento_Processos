@@ -29,6 +29,7 @@ export interface Employee {
   created_at: string;
   team?: Team;
   cpf?: string | null;
+  start_date?: string;
   custom_schedule?: boolean;
   shift_start?: string | null;
   shift_end?: string | null;

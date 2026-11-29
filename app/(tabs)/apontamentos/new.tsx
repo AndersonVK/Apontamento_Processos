@@ -230,6 +230,7 @@ export default function NewApontamentoScreen() {
           onChange={(v) => setField('employee_id', v)}
           error={errors.employee_id}
           required
+          disabled={!!params.employee_id}
         />
 
         <Select
@@ -317,12 +318,6 @@ export default function NewApontamentoScreen() {
             disabled={locked}
             fullWidth
             size="lg"
-          />
-          <Button
-            title={addAnother ? 'Desativar adição rápida' : 'Adição rápida (salvar e continuar)'}
-            onPress={() => setAddAnother((v) => !v)}
-            variant={addAnother ? 'secondary' : 'ghost'}
-            fullWidth
           />
         </View>
       </ScrollView>
