@@ -17,7 +17,8 @@ import { daysAgoIso } from '../../../lib/date';
 import { confirmAction, showMessage } from '../../../lib/dialog';
 import * as day from '../../../lib/dayService';
 import { removeOp, getOutbox, resetRejectedOps } from '../../../lib/outbox';
-import { retryRejectedApontamentos, discardRejectedApontamentos } from '../../../lib/sync';
+import { retryRejectedApontamentos, discardRejectedApontamentos, syncPending } from '../../../lib/sync';
+import { getPendingSync } from '../../../lib/offline';
 import { Colors } from '../../../constants/colors';
 import { HEADER_TOP_PADDING } from '../../../constants/layout';
 
@@ -99,6 +100,19 @@ export default function ApontamentosScreen() {
 
   async function handleClose() {
     if (!teamId || !profile) return;
+    // registros salvos neste aparelho e ainda não enviados: fechar antes faria o servidor recusá-los
+    let waiting = 0;
+    try { waiting = (await getPendingSync()).filter((p) => p.work_date === date).length; } catch {}
+    const ops = await getOutbox().catch(() => []);
+    waiting += ops.filter((o: any) => o.row?.work_date === date && o.table !== 'team_days').length;
+    if (waiting > 0) {
+      syncPending().catch(() => {});
+      showMessage(
+        'Ainda há envios pendentes',
+        `Há ${waiting} registro(s) deste dia ainda neste aparelho, sem enviar. Espere enviar (precisa de internet) ou resolva os recusados antes de fechar o dia.`
+      );
+      return;
+    }
     const open = summary.partial + summary.none;
     const msg =
       open > 0 || summary.overlaps > 0

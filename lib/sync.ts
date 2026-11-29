@@ -116,12 +116,13 @@ async function syncOne(item: OfflineApontamento): Promise<'ok' | 'network' | 're
   }
 }
 
-async function flushOutbox(): Promise<{ synced: number; failed: number }> {
+async function flushOutbox(holdDayClose = false): Promise<{ synced: number; failed: number }> {
   const ops = await getOutbox();
   let synced = 0;
   let failed = 0;
   for (const op of ops) {
     if (op.rejections >= MAX_SERVER_REJECTIONS) continue;
+    if (holdDayClose && op.table === 'team_days' && op.row?.closed_at) continue;
     try {
       if (op.op === 'upsert' && op.row) {
         const { error } = await supabase
@@ -175,7 +176,10 @@ export async function syncPending(): Promise<{ synced: number; failed: number }>
       if (result === 'network') break; // sem rede de verdade: tenta de novo depois
     }
 
-    const outboxResult = await flushOutbox();
+    // se algum apontamento ainda não foi (rede falhou no meio), não envia o "fechar dia":
+    // o dia travaria e o servidor recusaria os registros que faltam
+    const stillQueued = (await getPendingSync()).some((p) => p.retry_count === 0);
+    const outboxResult = await flushOutbox(stillQueued);
     synced += outboxResult.synced;
     failed += outboxResult.failed;
 
