@@ -17,6 +17,18 @@ Por dia, por funcionário e por equipe/líder, com exportação para Excel e PDF
 `report_apontamentos`, `report_field_values` e `report_absences`. Decidir: horas "por equipe" usam a equipe do líder
 (onde o trabalho foi feito) ou a equipe de origem do funcionário (as duas já ficam gravadas).
 
+## Horas trabalhadas e almoço (decidido: tratar nos relatórios)
+Os lançamentos ficam como o líder digitou (ex.: 07:00–17:00, que atravessa o almoço). Nos relatórios, as horas trabalhadas
+descontam o trecho do registro que cai dentro do almoço da jornada que valia naquele dia (versões de jornada por data já existem:
+funcionário > exceção do dia > equipe > padrão 07–17 / 12–13).
+- O desconto deve ficar numa única consulta-base (por exemplo, uma coluna de minutos líquidos em `report_apontamentos`),
+  para todos os relatórios mostrarem o mesmo número. Quando houver mais de um registro no mesmo dia, descontar sobre a união dos horários.
+- Se for preciso registrar quem trabalhou durante o almoço, criar uma marca "trabalhou no almoço" no lançamento
+  e o cálculo respeita a marca.
+- Hoje o cartão do registro mostra a duração bruta (10h) e a chamada mostra a jornada coberta sem o almoço (9h).
+  Se incomodar, o cartão passa a descontar o almoço só na exibição.
+- Alternativa descartada por ora: dividir o lançamento em dois (manhã e tarde) ao salvar, com as quantidades divididas pelo tempo.
+
 ## Outros itens em aberto
 - Turno que cruza a meia-noite (ver sugestões combinadas).
 - CPF: tirar das listas, restringir a diretor/gerente e limpar dados locais ao sair.
