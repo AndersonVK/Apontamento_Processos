@@ -47,3 +47,17 @@ Lançamento com término antes do início (ex.: 22:00–06:00) vira dois registr
 com as quantidades numéricas divididas pelo tempo de cada dia. Jornada de equipe/funcionário noturna também é aceita.
 Ponto de atenção: se o dia seguinte já estiver fechado ou o servidor recusar a segunda parte, ela aparece no aviso vermelho
 de "recusado" (a primeira parte já foi salva).
+
+## Importação da planilha de novembro/2026 (feita)
+180 linhas (03/11–12/11) importadas: 164 apontamentos (com valor unitário em `apontamento_prices`), 89 quantidades,
+15 faltas (9 sem justificativa, 6 atestado) e 1 horário justificado (Erison, 06/11, "saiu mais cedo").
+- Cada apontamento importado tem `local_id` = `import-nov26-<linha da planilha>`; o líder gravado é o diretor.
+- Para desfazer só o importado (apaga também quantidades e valores, que são ligados ao apontamento):
+  `DELETE FROM apontamentos WHERE local_id LIKE 'import-nov26-%';` — faltas e o horário justificado têm `created_by` do diretor
+  e foram criados na mesma data da importação.
+- A tabela `import_stage_nov26` guarda os dados tratados (já com as correções de horário) e pode ser removida.
+- Atividades criadas: Aplicação de defensivo (trator), Arrancando rama de batata, Bomba costal, Centralizar mangueira,
+  Classificação de goiaba, Cortando arco, Desbrotar, Enrolar fitilho, Enrolar fitilho na planta, No chileno,
+  Plantando rama de batata, Roçadeira costal. As atividades por hora não têm campo de quantidade (as horas vêm da duração).
+- A conferir na planilha: linha 12 (Izia Cardoso, 04/11, Colheita de goiaba) tem 480 caixas com valor 0,16, enquanto os demais
+  têm ~20 caixas com valor 4 — provavelmente 480 unidades e não caixas.
