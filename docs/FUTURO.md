@@ -29,6 +29,12 @@ funcionário > exceção do dia > equipe > padrão 07–17 / 12–13).
   Se incomodar, o cartão passa a descontar o almoço só na exibição.
 - Alternativa descartada por ora: dividir o lançamento em dois (manhã e tarde) ao salvar, com as quantidades divididas pelo tempo.
 
+## Precificação (valor unitário)
+O banco já tem `apontamento_prices` (valor unitário por apontamento, só gerente/diretor leem e gravam; o líder não vê).
+Falta a tela em que o gerente define os valores (por atividade/projeto/período, em lote) e o cálculo
+total = quantidade × valor unitário nos relatórios. Decidir: como tratar valores que mudam entre dias para a mesma atividade
+(na planilha de novembro há atividades com mais de um valor, ex.: Colheita de goiaba com 0,16, 4, 5, 6 e 10).
+
 ## Outros itens em aberto
 - Turno que cruza a meia-noite (ver sugestões combinadas).
 - CPF: tirar das listas, restringir a diretor/gerente e limpar dados locais ao sair.
