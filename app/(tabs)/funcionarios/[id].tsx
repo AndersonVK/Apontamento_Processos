@@ -17,6 +17,7 @@ import { CheckRow } from '../../../components/ui/Sheet';
 import { Card } from '../../../components/ui/Card';
 import { ScheduleFields, ScheduleValue, validateSchedule } from '../../../components/apontamento/ScheduleFields';
 import { EffectiveDateField } from '../../../components/apontamento/EffectiveDateField';
+import { useAuth } from '../../../contexts/AuthContext';
 import { useChangeMinDate } from '../../../hooks/useChangeMinDate';
 import { shortTime, localDateIso } from '../../../lib/date';
 import { describeRange } from '../../../lib/range';
@@ -59,6 +60,10 @@ export default function EditFuncionarioScreen() {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [effDate, setEffDate] = useState(localDateIso());
+  const [startDate, setStartDate] = useState('');
+  const [origStart, setOrigStart] = useState('');
+  const { profile } = useAuth();
+  const canEditStart = profile?.role === 'director' || profile?.role === 'manager';
 
   const loadHistory = useCallback(async () => {
     const { data } = await supabase
@@ -87,6 +92,8 @@ export default function EditFuncionarioScreen() {
         setRegistration(emp.registration ?? '');
         setTeamId(emp.team_id ?? '');
         setOrigTeamId(emp.team_id ?? '');
+        setStartDate(emp.start_date ?? '');
+        setOrigStart(emp.start_date ?? '');
         setCpf(formatCpf(emp.cpf ?? ''));
         setHadCpf(!!emp.cpf);
         setCustom(!!emp.custom_schedule);
@@ -138,6 +145,12 @@ export default function EditFuncionarioScreen() {
     setSaving(true);
     const done: string[] = [];
     try {
+      // data de início primeiro: a primeira equipe do funcionário acompanha essa data
+      if (canEditStart && startDate && startDate !== origStart) {
+        await rpc('set_employee_start', { p_employee: id, p_date: startDate });
+        done.push('data de início');
+        setOrigStart(startDate);
+      }
       // mudanças com data primeiro (são as que podem ser recusadas por dia fechado)
       if (teamChanged) {
         await rpc('set_employee_membership', {
@@ -229,6 +242,14 @@ export default function EditFuncionarioScreen() {
           placeholder="Opcional"
           keyboardType="numeric"
         />
+        {canEditStart && startDate ? (
+          <EffectiveDateField
+            label="Data de início"
+            value={startDate}
+            onChange={setStartDate}
+            hint="Primeiro dia em que o funcionário entra na chamada. Não pode ficar depois de lançamentos já feitos nem mexer em dias fechados."
+          />
+        ) : null}
         <Input
           label="CPF (opcional)"
           value={cpf}
