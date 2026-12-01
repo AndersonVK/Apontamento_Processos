@@ -29,11 +29,15 @@ funcionário > exceção do dia > equipe > padrão 07–17 / 12–13).
   Se incomodar, o cartão passa a descontar o almoço só na exibição.
 - Alternativa descartada por ora: dividir o lançamento em dois (manhã e tarde) ao salvar, com as quantidades divididas pelo tempo.
 
-## Precificação (valor unitário)
-O banco já tem `apontamento_prices` (valor unitário por apontamento, só gerente/diretor leem e gravam; o líder não vê).
-Falta a tela em que o gerente define os valores (por atividade/projeto/período, em lote) e o cálculo
-total = quantidade × valor unitário nos relatórios. Decidir: como tratar valores que mudam entre dias para a mesma atividade
-(na planilha de novembro há atividades com mais de um valor, ex.: Colheita de goiaba com 0,16, 4, 5, 6 e 10).
+## Precificação (feita: aba Preços)
+Aba **Preços** (gerente/diretor): por dia, um cartão por grupo (atividade + projeto) com ganho por hora (mín/média/máx), ganho por
+mês (× 8 h × 22 dias), produção em relação à média dos dias anteriores, referência, último preço e custo do dia. O gerente digita
+o preço ou usa os botões (−10%, −5%, +5%, +10%, igual ao último, referência) e confirma (um grupo ou todos). Exceção por pessoa
+(toque no nome). Referências por atividade e, opcionalmente, por projeto em "Referências". Faixa avisa dias anteriores com preço pendente.
+Banco: `activity_reference_prices`, `daily_prices`, `apontamento_prices.is_exception`; funções `pricing_day`, `set_daily_price`,
+`confirm_daily_prices`, `set_person_price`, `pricing_pending_days`. Apontamento novo numa data já precificada recebe o preço do dia.
+Ideias para depois: mini gráfico de preço/produção dos últimos dias, alerta de produção fora do padrão por pessoa,
+travar o preço quando o dia for fechado para pagamento, valores por período/em lote, e o total quantidade × preço nos relatórios.
 
 ## Outros itens em aberto
 - Turno que cruza a meia-noite (ver sugestões combinadas).

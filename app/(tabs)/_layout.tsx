@@ -79,6 +79,17 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="precos"
+        options={{
+          title: 'Preços',
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="cash-outline" size={size} color={color} />
+          ),
+          href: isManager ? undefined : null,
+        }}
+      />
+      <Tabs.Screen
         name="configuracoes"
         options={{
           title: 'Configurações',
