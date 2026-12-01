@@ -65,3 +65,17 @@ de "recusado" (a primeira parte já foi salva).
   Plantando rama de batata, Roçadeira costal. As atividades por hora não têm campo de quantidade (as horas vêm da duração).
 - A conferir na planilha: linha 12 (Izia Cardoso, 04/11, Colheita de goiaba) tem 480 caixas com valor 0,16, enquanto os demais
   têm ~20 caixas com valor 4 — provavelmente 480 unidades e não caixas.
+
+## Importação do WhatsApp (13/11 a 27/11/2026) (feita)
+145 apontamentos, 103 quantidades, 9 faltas (5 sem justificativa, 4 atestado) e 5 horários justificados, equipe RD, sem valor unitário
+(os dias aparecem como preço pendente na aba Preços).
+- Marca de origem: `local_id` = `import-wa-nov26-<linha da planilha revisada>`. Para desfazer só esse lote:
+  `DELETE FROM apontamentos WHERE local_id LIKE 'import-wa-nov26-%';` (quantidades saem junto). Faltas/horários justificados do lote
+  têm `created_by` do diretor e foram criados na data da importação.
+- Atividades criadas: Adubação, Arrancando batata no trator, Capina de mão (metros), Limpeza da sede, Outros serviços,
+  Tirando rama de batata (caixas). Poda ganhou o campo Quantidade (pés).
+- Correções aplicadas: Luciano 17/11 plantar rama = 720 m (12 linhas × 60); Marcelo 23/11 capina de mão em RD BET 01;
+  Raimundo 26/11 irrigação em RD BET 02; buracos de até 10 min fechados (27).
+- Pendências: apontamentos de 20/11 e 30/11 (feriado, sem trabalho); funcionários que foram emprestados a outra equipe e os
+  demitidos (mudar equipe/inativar a partir da data, senão aparecem como "sem apontamento" na chamada da RD);
+  data de início do Fábio (cadastro 26/11, primeiro lançamento 27/11). A tabela `import_stage_wa` guarda os dados tratados e pode ser removida.
