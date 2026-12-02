@@ -79,3 +79,17 @@ de "recusado" (a primeira parte já foi salva).
 - Pendências: apontamentos de 20/11 e 30/11 (feriado, sem trabalho); funcionários que foram emprestados a outra equipe e os
   demitidos (mudar equipe/inativar a partir da data, senão aparecem como "sem apontamento" na chamada da RD);
   data de início do Fábio (cadastro 26/11, primeiro lançamento 27/11). A tabela `import_stage_wa` guarda os dados tratados e pode ser removida.
+
+## Importação do caderno da Estufa (03/11 a 27/11/2026) (feita)
+89 fotos lidas por duas leituras independentes e conferidas à mão. Importados: 248 apontamentos (projeto E GRA 09, equipe Hidroponia ou RD emprestado),
+243 quantidades, 246 qualidades (A/B), 7 faltas, 1 horário justificado (exame admissional, Francisco Gilmar, 06/11) e 36 empréstimos de RD para a Hidroponia
+(Cristiano, Gilvan, Lucas e Marcos, 13 a 27/11, no horário trabalhado na estufa).
+- Marca de origem: `local_id` = `import-estufa-nov26-<foto>-<n>`. Para desfazer só esse lote:
+  `DELETE FROM apontamentos WHERE local_id LIKE 'import-estufa-nov26-%';` (quantidades e qualidades saem junto). Faltas, horário justificado e empréstimos
+  do lote têm `created_by` do diretor e foram criados na data da importação.
+- Atividades criadas: Desbrota + condução, Fitilho de condução / No chileno (atividade própria porque o preço é diferente), Pulverização, Capina dos becos, Limpeza,
+  Descarte do lixo e Corte do filho (as duas últimas por hora). Novo campo "Qualidade" (lista A, B, C, não obrigatório) nas atividades da estufa.
+- Ajustes combinados: Marcos 11/11 (início 14:55), Gilvan 12/11 (151), Cristiano 05/11 (Enrolar fitilho 07:00–08:30 e Roçadeira costal 08:30–16:45); buracos de até 10 min fechados.
+- Pendências: "Limpeza da estufa" de 27/11 (João Francisco e Paulo Roberto, 15:00–16:45, 825 m) não foi importada porque conflita com a "Desbrota + condução"
+  das 06:30 às 16:45 do mesmo dia; decidir qual horário vale. Preços: 38 lançamentos receberam o preço do dia que já existia para o mesmo grupo; os demais aparecem como pendentes na aba Preços.
+- As tabelas `import_stage_nov26`, `import_stage_wa` e `import_stage_estufa` guardam os dados tratados e podem ser removidas.
