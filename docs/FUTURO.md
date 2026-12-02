@@ -90,6 +90,6 @@ de "recusado" (a primeira parte já foi salva).
 - Atividades criadas: Desbrota + condução, Fitilho de condução / No chileno (atividade própria porque o preço é diferente), Pulverização, Capina dos becos, Limpeza,
   Descarte do lixo e Corte do filho (as duas últimas por hora). Novo campo "Qualidade" (lista A, B, C, não obrigatório) nas atividades da estufa.
 - Ajustes combinados: Marcos 11/11 (início 14:55), Gilvan 12/11 (151), Cristiano 05/11 (Enrolar fitilho 07:00–08:30 e Roçadeira costal 08:30–16:45); buracos de até 10 min fechados.
-- Pendências: "Limpeza da estufa" de 27/11 (João Francisco e Paulo Roberto, 15:00–16:45, 825 m) não foi importada porque conflita com a "Desbrota + condução"
-  das 06:30 às 16:45 do mesmo dia; decidir qual horário vale. Preços: 38 lançamentos receberam o preço do dia que já existia para o mesmo grupo; os demais aparecem como pendentes na aba Preços.
+- 27/11: a "Desbrota + condução" de João Francisco e Paulo Roberto termina às 15:00 (confirmado) e a "Limpeza da estufa" (15:00–16:45, 825 m, qualidade A) foi importada depois.
+- Preços: 38 lançamentos receberam o preço do dia que já existia para o mesmo grupo; os demais aparecem como pendentes na aba Preços.
 - As tabelas `import_stage_nov26`, `import_stage_wa` e `import_stage_estufa` guardam os dados tratados e podem ser removidas.
