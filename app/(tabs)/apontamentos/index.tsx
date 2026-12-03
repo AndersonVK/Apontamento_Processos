@@ -446,7 +446,7 @@ export default function ApontamentosScreen() {
         visible={borrowOpen}
         teamName={team?.name ?? 'a equipe'}
         options={allEmployees
-          .filter((e) => e.active && !rows.some((r) => r.employee.id === e.id))
+          .filter((e) => e.active && !e.no_tracking && !rows.some((r) => r.employee.id === e.id))
           .map((e) => ({ id: e.id, name: e.name, teamName: e.team?.name ?? null }))}
         defaultStart={team?.shift_start ? team.shift_start.slice(0, 5) : '07:00'}
         defaultEnd={team?.shift_end ? team.shift_end.slice(0, 5) : '17:00'}

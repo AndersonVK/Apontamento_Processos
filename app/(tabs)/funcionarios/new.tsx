@@ -33,6 +33,7 @@ export default function NewFuncionarioScreen() {
   const [startDate, setStartDate] = useState('');
   const minDate = useChangeMinDate([teamId || null]);
   const [custom, setCustom] = useState(false);
+  const [noTracking, setNoTracking] = useState(false);
   const [schedule, setSchedule] = useState<ScheduleValue>({ start: '07:00', end: '17:00', breakStart: '12:00', breakEnd: '13:00' });
   const [scheduleError, setScheduleError] = useState('');
   const [teams, setTeams] = useState<Team[]>([]);
@@ -66,6 +67,7 @@ export default function NewFuncionarioScreen() {
       start_date: startDate,
       registration: registration.trim() || null,
       team_id: teamId || null,
+      ...(noTracking ? { no_tracking: true } : {}),
       ...(onlyDigits(cpf) ? { cpf: onlyDigits(cpf) } : {}),
       // só envia a jornada quando é personalizada (não depende das colunas novas no caso comum)
       ...(custom
@@ -135,6 +137,15 @@ export default function NewFuncionarioScreen() {
           error={errors.start}
           hint="A partir desta data o funcionário entra na chamada da equipe. Se for uma data passada, os dias até hoje ficam com apontamentos a fazer."
         />
+
+        <CheckRow
+          label="Não participa do apontamento"
+          checked={noTracking}
+          onPress={() => setNoTracking((v) => !v)}
+        />
+        {noTracking && (
+          <Text style={{ fontSize: 12, color: Colors.gray500 }}>Fica só no cadastro: não aparece na chamada do dia nem nos apontamentos.</Text>
+        )}
 
         <CheckRow
           label="Horário diferente do da equipe"

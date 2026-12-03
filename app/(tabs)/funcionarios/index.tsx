@@ -141,6 +141,11 @@ export default function FuncionariosScreen() {
                   <Text style={styles.warnChipText}>Sem equipe</Text>
                 </View>
               )}
+              {item.active && item.no_tracking && (
+                <View style={styles.inactiveChip}>
+                  <Text style={styles.inactiveChipText}>Sem apontamento</Text>
+                </View>
+              )}
               {!item.active && (
                 <View style={styles.inactiveChip}>
                   <Text style={styles.inactiveChipText}>Inativo</Text>

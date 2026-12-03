@@ -51,6 +51,7 @@ export default function EditFuncionarioScreen() {
   const [teamId, setTeamId] = useState('');
   const [origTeamId, setOrigTeamId] = useState('');
   const [custom, setCustom] = useState(false);
+  const [noTracking, setNoTracking] = useState(false);
   const [origCustom, setOrigCustom] = useState(false);
   const [schedule, setSchedule] = useState<ScheduleValue>(DEFAULT_SCHEDULE);
   const [origSchedule, setOrigSchedule] = useState<ScheduleValue>(DEFAULT_SCHEDULE);
@@ -97,6 +98,7 @@ export default function EditFuncionarioScreen() {
         setCpf(formatCpf(emp.cpf ?? ''));
         setHadCpf(!!emp.cpf);
         setCustom(!!emp.custom_schedule);
+        setNoTracking(!!emp.no_tracking);
         setOrigCustom(!!emp.custom_schedule);
         setSchedule(sched);
         setOrigSchedule(sched);
@@ -178,6 +180,7 @@ export default function EditFuncionarioScreen() {
         .update({
           name: name.trim(),
           registration: registration.trim() || null,
+          no_tracking: noTracking,
           // CPF: só envia se preenchido ou se havia um e foi apagado
           ...(onlyDigits(cpf) || hadCpf ? { cpf: onlyDigits(cpf) || null } : {}),
         })
@@ -268,6 +271,15 @@ export default function EditFuncionarioScreen() {
         />
         {isFirstAssignment && (
           <Text style={styles.note}>Primeira equipe deste funcionário: vale desde a data de início{employee?.start_date ? ` (${employee.start_date.split('-').reverse().join('/')})` : ''}.</Text>
+        )}
+
+        <CheckRow
+          label="Não participa do apontamento"
+          checked={noTracking}
+          onPress={() => setNoTracking((v) => !v)}
+        />
+        {noTracking && (
+          <Text style={styles.note}>Fica só no cadastro: não aparece na chamada do dia nem nos apontamentos.</Text>
         )}
 
         <CheckRow

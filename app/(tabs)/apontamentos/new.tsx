@@ -213,6 +213,7 @@ export default function NewApontamentoScreen() {
 
   const myTeam = profile?.team_id ?? null;
   const employeeOptions = [...employees]
+    .filter((e) => !e.no_tracking || e.id === form.employee_id)
     .sort(
       (a, b) =>
         Number(b.team_id === myTeam && !!myTeam) - Number(a.team_id === myTeam && !!myTeam) ||
