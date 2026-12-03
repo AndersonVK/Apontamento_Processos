@@ -61,6 +61,7 @@ export default function EditFuncionarioScreen() {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [effDate, setEffDate] = useState(localDateIso());
+  const [statusDate, setStatusDate] = useState(localDateIso());
   const [startDate, setStartDate] = useState('');
   const [origStart, setOrigStart] = useState('');
   const { profile } = useAuth();
@@ -116,6 +117,18 @@ export default function EditFuncionarioScreen() {
   useEffect(() => {
     if (minDate && minDate <= today && effDate < minDate) setEffDate(minDate);
   }, [minDate]);
+
+  // reativação: não pode ser antes do dia em que a pessoa foi desativada
+  const lastEnd = history.reduce((acc, h) => {
+    const m = /,(\d{4}-\d{2}-\d{2})\)/.exec(String(h.during));
+    return m && m[1] > acc ? m[1] : acc;
+  }, '');
+  const statusMin = employee && !employee.active
+    ? [minDate && minDate <= today ? minDate : '', lastEnd].sort().slice(-1)[0] || undefined
+    : minDate && minDate <= today ? minDate : undefined;
+  useEffect(() => {
+    if (statusMin && statusDate < statusMin) setStatusDate(statusMin);
+  }, [statusMin]);
 
   const teamChanged = teamId !== origTeamId;
   const scheduleChanged =
@@ -206,7 +219,7 @@ export default function EditFuncionarioScreen() {
     }
     const ok = await confirmAction(
       verb,
-      `${verb} ${employee.name} a partir de ${effDate === today ? 'hoje' : effDate.split('-').reverse().join('/')}? ${
+      `${verb} ${employee.name} a partir de ${statusDate === today ? 'hoje' : statusDate.split('-').reverse().join('/')}? ${
         active ? '' : 'Ele continua aparecendo nos dias em que estava ativo.'
       }`,
       verb,
@@ -218,7 +231,7 @@ export default function EditFuncionarioScreen() {
         p_employee: id,
         p_team: employee.team_id ?? null,
         p_active: active,
-        p_effective: effDate,
+        p_effective: statusDate,
       });
     } catch (e: any) {
       showMessage('Erro', explain(e));
@@ -306,6 +319,15 @@ export default function EditFuncionarioScreen() {
         )}
 
         <Button title="Salvar" onPress={handleSave} loading={saving} fullWidth size="lg" />
+        <EffectiveDateField
+          label={employee?.active ? 'Desativar a partir de' : 'Reativar a partir de'}
+          value={statusDate}
+          onChange={setStatusDate}
+          minDate={statusMin}
+          hint={employee?.active
+            ? 'Dias anteriores continuam com ele na chamada. Ele pode ser reativado depois, com nova data.'
+            : `Volta para a chamada da equipe desta data em diante${lastEnd ? ` (não pode ser antes de ${lastEnd.split('-').reverse().join('/')}, dia da desativação)` : ''}.`}
+        />
         {employee?.active ? (
           <Button title="Desativar funcionário" onPress={() => changeStatus(false)} variant="danger" fullWidth />
         ) : (
