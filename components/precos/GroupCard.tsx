@@ -42,6 +42,9 @@ export function GroupCard({ group: g, input, state, stats, expanded, saving, onI
       <Pressable onPress={onToggle} style={styles.top}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>{g.activity_name}</Text>
+          {g.activity_has_qty && !g.has_qty && (
+            <Text style={styles.byHour}>Sem quantidade: pagar por hora</Text>
+          )}
           <Text style={styles.sub}>
             {g.project_name} · {stats.people} {stats.people === 1 ? 'pessoa' : 'pessoas'} ·{' '}
             {g.has_qty ? `${formatMoney(stats.totalQty ?? 0, 0)} ${g.unit ?? 'un.'}` : `${formatMoney(stats.totalHours, 1)} h`}
@@ -172,6 +175,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: Colors.white, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: Colors.border, gap: 8 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 15, fontWeight: '700', color: Colors.text },
+  byHour: { fontSize: 11, fontWeight: '700', color: '#b45309', marginTop: 1 },
   sub: { fontSize: 12, color: Colors.textSecondary, marginTop: 1 },
   chip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   chipText: { fontSize: 11, fontWeight: '700' },

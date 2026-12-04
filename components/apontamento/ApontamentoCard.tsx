@@ -56,6 +56,13 @@ export function ApontamentoCard({ apontamento, onPress }: ApontamentoCardProps) 
           </View>
         </View>
 
+        {apontamento.no_quantity && (
+          <View style={styles.byHour}>
+            <Ionicons name="time-outline" size={12} color="#b45309" />
+            <Text style={styles.byHourText}>Sem quantidade: pagar por hora</Text>
+          </View>
+        )}
+
         {fieldValues.length > 0 && (
           <View style={styles.fields}>
             {fieldValues.map((fv) => (
@@ -85,6 +92,8 @@ export function ApontamentoCard({ apontamento, onPress }: ApontamentoCardProps) 
 }
 
 const styles = StyleSheet.create({
+  byHour: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: Colors.warningLight, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginTop: 6 },
+  byHourText: { fontSize: 11, fontWeight: '700', color: '#b45309' },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',

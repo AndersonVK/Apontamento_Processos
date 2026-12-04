@@ -15,6 +15,8 @@ import { Input } from '../../../../components/ui/Input';
 import { Button } from '../../../../components/ui/Button';
 import { TimePicker } from '../../../../components/ui/TimePicker';
 import { DynamicFields } from '../../../../components/apontamento/DynamicFields';
+import { NoQuantityRow } from '../../../../components/apontamento/NoQuantityRow';
+import { quantityFieldOf, visibleFields } from '../../../../lib/payBasis';
 import { Colors } from '../../../../constants/colors';
 import { showMessage, confirmAction } from '../../../../lib/dialog';
 
@@ -44,6 +46,9 @@ export default function EditApontamentoScreen() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [existing, setExisting] = useState<ExistingValue[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [noQty, setNoQty] = useState(false);
+  const qtyField = quantityFieldOf(activity?.fields);
+  const noQuantity = noQty && !!qtyField;
 
   useEffect(() => {
     (async () => {
@@ -79,6 +84,7 @@ export default function EditApontamentoScreen() {
       setStart(shortTime(data.start_time));
       setEnd(shortTime(data.end_time));
       setNotes(data.notes ?? '');
+      setNoQty(!!data.no_quantity);
       const ex = (data.field_values ?? []) as ExistingValue[];
       setExisting(ex);
       setValues(Object.fromEntries(ex.map((v) => [v.field_id, v.value])));
@@ -93,7 +99,7 @@ export default function EditApontamentoScreen() {
     if (!start) errs.start = 'Informe o horário de início';
     if (!end) errs.end = 'Informe o horário de término';
     if (start && end && durationMinutes(start, end) === null) errs.end = 'O término deve ser depois do início. Para passar da meia-noite, apague e lance de novo (o app divide em dois dias).';
-    for (const f of activity?.fields ?? []) {
+    for (const f of visibleFields(activity?.fields, noQuantity)) {
       if (f.required && !finalizeFieldValues(activity?.fields, values)[f.id]) errs[f.id] = 'Campo obrigatório';
     }
     setErrors(errs);
@@ -106,7 +112,7 @@ export default function EditApontamentoScreen() {
     try {
       const { data: updated, error } = await supabase
         .from('apontamentos')
-        .update({ employee_id: employeeId, project_id: projectId, start_time: start, end_time: end, notes: notes.trim() || null })
+        .update({ employee_id: employeeId, project_id: projectId, start_time: start, end_time: end, notes: notes.trim() || null, no_quantity: noQuantity })
         .eq('id', id)
         .select('id');
       if (error) throw error;
@@ -114,7 +120,9 @@ export default function EditApontamentoScreen() {
 
       // atualiza campo a campo: altera o existente, cria o novo, remove o esvaziado
       for (const f of activity.fields ?? []) {
-        const newValue = (finalizeFieldValues(activity.fields, values)[f.id] ?? '').trim();
+        const newValue = noQuantity && qtyField && f.id === qtyField.id
+          ? ''
+          : (finalizeFieldValues(activity.fields, values)[f.id] ?? '').trim();
         const old = existing.find((v) => v.field_id === f.id);
         if (old && newValue === '') {
           const { error: e } = await supabase.from('apontamento_field_values').delete().eq('id', old.id);
@@ -186,8 +194,14 @@ export default function EditApontamentoScreen() {
       {(activity.fields?.length ?? 0) > 0 && (
         <View style={styles.dynamic}>
           <Text style={styles.sectionLabel}>Dados da atividade</Text>
+          {qtyField && (
+            <NoQuantityRow
+              checked={noQuantity}
+              onToggle={() => { setNoQty((v) => !v); setErrors((e) => ({ ...e, [qtyField.id]: '' })); }}
+            />
+          )}
           <DynamicFields
-            fields={activity.fields!}
+            fields={visibleFields(activity.fields, noQuantity)}
             values={values}
             onChange={(fid, v) => { setValues((x) => ({ ...x, [fid]: v })); setErrors((e) => ({ ...e, [fid]: '' })); }}
             errors={errors}

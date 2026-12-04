@@ -17,7 +17,11 @@ export interface PricingGroup {
   activity_name: string;
   project_id: string;
   project_name: string;
+  /** base do preço deste grupo: por quantidade ou por hora */
+  basis: 'quantidade' | 'hora';
   has_qty: boolean;
+  /** a atividade costuma ter quantidade (então 'hora' aqui é lançamento sem quantidade) */
+  activity_has_qty: boolean;
   unit: string | null;
   ref_price: number | null;
   daily_price: number | null;
@@ -29,7 +33,7 @@ export interface PricingGroup {
   people: PricingPerson[];
 }
 
-export const groupKey = (g: { activity_id: string; project_id: string }) => `${g.activity_id}|${g.project_id}`;
+export const groupKey = (g: { activity_id: string; project_id: string; basis: string }) => `${g.activity_id}|${g.project_id}|${g.basis}`;
 
 /** "4,5" / "4.5" / "" -> número ou null. */
 export function parsePrice(text: string): number | null {

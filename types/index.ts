@@ -94,6 +94,7 @@ export interface Apontamento {
   start_time: string;
   end_time: string;
   notes: string | null;
+  no_quantity?: boolean;
   synced: boolean;
   rejected?: boolean;
   sync_error?: string | null;
@@ -114,6 +115,8 @@ export interface ApontamentoFormData {
   end_time: string;
   notes: string;
   field_values: Record<string, string>;
+  /** Sem quantidade: pago por hora */
+  no_quantity?: boolean;
 }
 
 /** Dados de exibição guardados junto do registro offline (para listar sem internet). */
@@ -122,6 +125,7 @@ export interface OfflineMeta {
   activity_name: string;
   project_name: string;
   fields: { field_id: string; name: string; value: string; unit: string | null; field_type: FieldType }[];
+  no_quantity?: boolean;
 }
 
 export type AbsenceReason = 'atestado' | 'sem_justificativa' | 'outro';

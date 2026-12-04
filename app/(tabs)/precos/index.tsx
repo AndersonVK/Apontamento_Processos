@@ -77,7 +77,7 @@ export default function PrecosScreen() {
     if (v === null || !(await online())) return;
     setBusy(groupKey(g));
     const { error: err } = await supabase.rpc('set_daily_price', {
-      p_date: date, p_activity: g.activity_id, p_project: g.project_id, p_value: v,
+      p_date: date, p_activity: g.activity_id, p_project: g.project_id, p_basis: g.basis, p_value: v,
     });
     setBusy(null);
     if (err) { showMessage('Não foi possível salvar', err.message); return; }
@@ -90,7 +90,7 @@ export default function PrecosScreen() {
     const ok = await confirmAction('Confirmar preços', `Confirmar o preço de ${toConfirm.length} grupo(s) como estão na tela?`, 'Confirmar');
     if (!ok) return;
     setBusy('all');
-    const items = toConfirm.map((r) => ({ activity_id: r.g.activity_id, project_id: r.g.project_id, value: parsePrice(r.input) }));
+    const items = toConfirm.map((r) => ({ activity_id: r.g.activity_id, project_id: r.g.project_id, basis: r.g.basis, value: parsePrice(r.input) }));
     const { error: err } = await supabase.rpc('confirm_daily_prices', { p_date: date, p_items: items });
     setBusy(null);
     if (err) { showMessage('Não foi possível confirmar', err.message); return; }
@@ -102,7 +102,7 @@ export default function PrecosScreen() {
     if (!personFor || !(await online())) return;
     const { g, p } = personFor;
     const { error: err } = await supabase.rpc('set_person_price', {
-      p_date: date, p_activity: g.activity_id, p_project: g.project_id, p_employee: p.employee_id, p_value: value,
+      p_date: date, p_activity: g.activity_id, p_project: g.project_id, p_basis: g.basis, p_employee: p.employee_id, p_value: value,
     });
     if (err) { showMessage('Não foi possível salvar', err.message); return; }
     setPersonFor(null);

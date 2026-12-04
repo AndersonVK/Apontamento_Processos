@@ -10,9 +10,11 @@ export function buildMeta(
   employeeName: string,
   activity: Activity | undefined,
   fieldValues: Record<string, string>,
-  projectName: string
+  projectName: string,
+  noQuantity = false
 ): OfflineMeta {
   return {
+    ...(noQuantity ? { no_quantity: true } : {}),
     employee_name: employeeName,
     activity_name: activity?.name ?? 'Atividade',
     project_name: projectName,
@@ -69,6 +71,7 @@ export async function submitApontamento(
         start_time: form.start_time,
         end_time: form.end_time,
         notes: form.notes || null,
+        ...(form.no_quantity ? { no_quantity: true } : {}),
       })
       .select('id')
       .single();

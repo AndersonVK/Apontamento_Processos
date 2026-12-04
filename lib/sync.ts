@@ -68,6 +68,7 @@ async function syncOne(item: OfflineApontamento): Promise<'ok' | 'network' | 're
         start_time: item.start_time,
         end_time: item.end_time,
         notes: item.notes,
+        ...(item.meta?.no_quantity ? { no_quantity: true } : {}),
       })
       .select('id')
       .single();

@@ -93,3 +93,9 @@ de "recusado" (a primeira parte já foi salva).
 - 27/11: a "Desbrota + condução" de João Francisco e Paulo Roberto termina às 15:00 (confirmado) e a "Limpeza da estufa" (15:00–16:45, 825 m, qualidade A) foi importada depois.
 - Preços: 38 lançamentos receberam o preço do dia que já existia para o mesmo grupo; os demais aparecem como pendentes na aba Preços.
 - As tabelas `import_stage_nov26`, `import_stage_wa` e `import_stage_estufa` guardam os dados tratados e podem ser removidas.
+
+
+## Base de pagamento (quantidade x hora)
+- Lançamento com atividade que tem "Quantidade" pode ser marcado "Sem quantidade: pagar por hora" (`apontamentos.no_quantity`).
+- O preço do dia é por (data + atividade + projeto + base). Preço de referência só vale para a base normal da atividade.
+- Falta (próximo passo combinado): lista de pendências de quantidade para o gerente completar depois, e coluna "base de pagamento" nos relatórios (view `report_apontamentos`).

@@ -18,6 +18,8 @@ import { Button } from '../../../components/ui/Button';
 import { TimePicker } from '../../../components/ui/TimePicker';
 import { Card } from '../../../components/ui/Card';
 import { DynamicFields } from '../../../components/apontamento/DynamicFields';
+import { NoQuantityRow } from '../../../components/apontamento/NoQuantityRow';
+import { quantityFieldOf, visibleFields, dropQuantityValue } from '../../../lib/payBasis';
 import { Colors } from '../../../constants/colors';
 
 export default function BatchApontamentoScreen() {
@@ -41,6 +43,7 @@ export default function BatchApontamentoScreen() {
   const [start, setStart] = useState(params.start_time ?? '07:00');
   const [end, setEnd] = useState(params.end_time ?? '17:00');
   const [values, setValues] = useState<Record<string, Record<string, string>>>({});
+  const [noQty, setNoQty] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const doneParts = useRef<Record<string, number>>({});
@@ -56,6 +59,8 @@ export default function BatchApontamentoScreen() {
 
   const activity = activities.find((a) => a.id === activityId);
   const fields = activity?.fields ?? [];
+  const qtyField = quantityFieldOf(fields);
+  const isNoQty = (id: string) => !!qtyField && !!noQty[id];
   const nameOf = (id: string) => employees.find((e) => e.id === id)?.name ?? 'Funcionário';
 
   function setValue(empId: string, fieldId: string, v: string) {
@@ -66,6 +71,8 @@ export default function BatchApontamentoScreen() {
   function copyFirstToAll() {
     const first = values[remaining[0]] ?? {};
     setValues(Object.fromEntries(remaining.map((id) => [id, { ...first }])));
+    const firstNo = !!noQty[remaining[0]];
+    setNoQty(Object.fromEntries(remaining.map((id) => [id, firstNo])));
   }
 
   function validate(): boolean {
@@ -74,7 +81,7 @@ export default function BatchApontamentoScreen() {
     if (!activityId) errs.activity = 'Selecione uma atividade';
     if (!start || !end || totalMinutes(start, end) === null) errs.time = 'O término deve ser diferente do início';
     for (const id of remaining) {
-      for (const f of fields) {
+      for (const f of visibleFields(fields, isNoQty(id))) {
         if (f.required && !(finalizeFieldValues(fields, values[id] ?? {})[f.id] ?? '')) errs[`${id}:${f.id}`] = 'Obrigatório';
       }
     }
@@ -88,7 +95,8 @@ export default function BatchApontamentoScreen() {
     const failed: { id: string; message: string }[] = [];
     for (const id of remaining) {
       try {
-        const fv = finalizeFieldValues(fields, values[id] ?? {});
+        const noQ = isNoQty(id);
+        const fv = dropQuantityValue(fields, finalizeFieldValues(visibleFields(fields, noQ), values[id] ?? {}), noQ);
         // passou da meia-noite: dois lançamentos por funcionário (partes já salvas não se repetem)
         const parts = splitAcrossMidnight(start, end);
         const byPart = splitFieldValues(fields, fv, parts);
@@ -103,9 +111,10 @@ export default function BatchApontamentoScreen() {
               end_time: parts[i].end,
               notes: '',
               field_values: byPart[i],
+              no_quantity: noQ,
             },
             profile.id,
-            buildMeta(nameOf(id), activity, byPart[i], projects.find((p) => p.id === projectId)?.name ?? 'Projeto')
+            buildMeta(nameOf(id), activity, byPart[i], projects.find((p) => p.id === projectId)?.name ?? 'Projeto', noQ)
           );
           doneParts.current[id] = i + 1;
         }
@@ -146,7 +155,7 @@ export default function BatchApontamentoScreen() {
           placeholder="Selecionar atividade..."
           options={activities.map((a) => ({ label: a.name, value: a.id }))}
           value={activityId}
-          onChange={(v) => { setActivityId(v); setValues({}); setErrors((e) => ({ ...e, activity: '' })); }}
+          onChange={(v) => { setActivityId(v); setValues({}); setNoQty({}); setErrors((e) => ({ ...e, activity: '' })); }}
           error={errors.activity}
           required
         />
@@ -176,8 +185,17 @@ export default function BatchApontamentoScreen() {
             {remaining.map((id) => (
               <Card key={id} style={{ gap: 12 }}>
                 <Text style={styles.empName}>{nameOf(id)}</Text>
+                {qtyField && (
+                  <NoQuantityRow
+                    checked={isNoQty(id)}
+                    onToggle={() => {
+                      setNoQty((all) => ({ ...all, [id]: !all[id] }));
+                      setValue(id, qtyField.id, '');
+                    }}
+                  />
+                )}
                 <DynamicFields
-                  fields={fields}
+                  fields={visibleFields(fields, isNoQty(id))}
                   values={values[id] ?? {}}
                   onChange={(fid, v) => setValue(id, fid, v)}
                   errors={Object.fromEntries(fields.map((f) => [f.id, errors[`${id}:${f.id}`] ?? '']))}

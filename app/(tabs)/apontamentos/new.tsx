@@ -28,6 +28,8 @@ import { Select } from '../../../components/ui/Select';
 import { Input } from '../../../components/ui/Input';
 import { TimePicker } from '../../../components/ui/TimePicker';
 import { DynamicFields } from '../../../components/apontamento/DynamicFields';
+import { NoQuantityRow } from '../../../components/apontamento/NoQuantityRow';
+import { quantityFieldOf, visibleFields, dropQuantityValue } from '../../../lib/payBasis';
 import { Colors } from '../../../constants/colors';
 import { showMessage, confirmAction } from '../../../lib/dialog';
 
@@ -65,6 +67,7 @@ export default function NewApontamentoScreen() {
   const [errors, setErrors] = useState<Partial<Record<keyof ApontamentoFormData | string, string>>>({});
   const [saving, setSaving] = useState(false);
   const [addAnother, setAddAnother] = useState(false);
+  const [noQty, setNoQty] = useState(false);
 
   useEffect(() => {
     if (form.activity_id || !profile) return;
@@ -89,6 +92,9 @@ export default function NewApontamentoScreen() {
   }, [loadingProj, projects]);
 
   const selectedActivity = activities.find((a) => a.id === form.activity_id);
+  const hasQtyField = !!quantityFieldOf(selectedActivity?.fields);
+  const noQuantity = noQty && hasQtyField;
+  const shownFields = visibleFields(selectedActivity?.fields, noQuantity);
   const locked = useDayLocked(form.work_date);
 
   function setField(key: keyof ApontamentoFormData, value: any) {
@@ -115,7 +121,7 @@ export default function NewApontamentoScreen() {
       errs.end_time = 'O término deve ser diferente do início';
     }
 
-    const fields = selectedActivity?.fields ?? [];
+    const fields = shownFields;
     for (const f of fields) {
       if (f.required && !finalizeFieldValues(fields, form.field_values)[f.id]) {
         errs[f.id] = 'Campo obrigatório';
@@ -174,8 +180,8 @@ export default function NewApontamentoScreen() {
     if (!validate() || !profile) return;
     setSaving(true);
     try {
-      const fields = selectedActivity?.fields;
-      const finalValues = finalizeFieldValues(fields, form.field_values);
+      const fields = shownFields;
+      const finalValues = dropQuantityValue(selectedActivity?.fields, finalizeFieldValues(fields, form.field_values), noQuantity);
       const empName = employees.find((e) => e.id === form.employee_id)?.name ?? 'Funcionário';
       const projName = projects.find((p) => p.id === form.project_id)?.name ?? 'Projeto';
       // passou da meia-noite: dois lançamentos, um em cada dia de calendário
@@ -195,14 +201,16 @@ export default function NewApontamentoScreen() {
             start_time: part.start,
             end_time: part.end,
             field_values: vals,
+            no_quantity: noQuantity,
           },
           profile.id,
-          buildMeta(empName, selectedActivity, vals, projName)
+          buildMeta(empName, selectedActivity, vals, projName, noQuantity)
         );
       }
 
       if (addAnother) {
         setForm((f) => ({ ...f, employee_id: '', notes: '', field_values: {} }));
+        setNoQty(false);
       } else {
         goBack();
       }
@@ -273,6 +281,7 @@ export default function NewApontamentoScreen() {
           value={form.activity_id}
           onChange={(v) => {
             setField('activity_id', v);
+            setNoQty(false);
             setForm((f) => ({ ...f, field_values: {} }));
           }}
           error={errors.activity_id}
@@ -308,14 +317,25 @@ export default function NewApontamentoScreen() {
         {selectedActivity?.fields && selectedActivity.fields.length > 0 && (
           <View style={styles.dynamicSection}>
             <Text style={styles.sectionLabel}>Dados da atividade</Text>
+            {hasQtyField && (
+              <NoQuantityRow
+                checked={noQuantity}
+                onToggle={() => {
+                  setNoQty((v) => !v);
+                  const q = quantityFieldOf(selectedActivity.fields);
+                  if (q) setForm((f) => ({ ...f, field_values: { ...f.field_values, [q.id]: '' } }));
+                  if (q) setErrors((e) => ({ ...e, [q.id]: '' }));
+                }}
+              />
+            )}
             <DynamicFields
-              fields={selectedActivity.fields}
+              fields={shownFields}
               values={form.field_values}
               onChange={setDynamicField}
               errors={
                 Object.fromEntries(
                   Object.entries(errors).filter(([k]) =>
-                    selectedActivity.fields!.some((f) => f.id === k)
+                    shownFields.some((f) => f.id === k)
                   )
                 ) as Record<string, string>
               }

@@ -19,6 +19,7 @@ function pendingToApontamento(p: OfflineApontamento): Apontamento {
     start_time: p.start_time,
     end_time: p.end_time,
     notes: p.notes,
+    no_quantity: !!p.meta?.no_quantity,
     synced: false,
     rejected: p.retry_count > 0,
     sync_error: p.last_error ?? null,
