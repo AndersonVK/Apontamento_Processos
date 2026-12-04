@@ -13,7 +13,7 @@ import {
 } from '../../lib/simulation';
 import { adjustPrice, formatMoney, formatPrice, parsePrice, priceToText } from '../../lib/pricing';
 import { sanitizeNumberInput } from '../../lib/numbers';
-import { applyPriceRange, normalizeTime, saveQuantity, saveRecordPrice, saveTimes } from '../../lib/pricingEdits';
+import { applyPriceRange, saveQuantity, saveRecordPrice } from '../../lib/pricingEdits';
 import { addDaysIso, localDateIso, monthName, parseLocalDate } from '../../lib/date';
 import { showMessage, confirmAction } from '../../lib/dialog';
 import { Colors } from '../../constants/colors';
@@ -27,6 +27,11 @@ function shiftMonth(first: string, delta: number) {
   const d = parseLocalDate(first);
   return localDateIso(new Date(d.getFullYear(), d.getMonth() + delta, 1));
 }
+/** 8.75 -> "8:45" (horas e minutos normais). */
+const fmtHours = (h: number) => {
+  const m = Math.round(h * 60);
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+};
 const shortName = (n: string) => n.split(' ').slice(0, 2).join(' ');
 const dayLabel = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/');
 
@@ -257,7 +262,7 @@ export function SimuladorDesktop() {
             <View style={{ flex: 1 }}>
               <Text style={styles.centerTitle}>{activity ? activity.activity_name : 'Lançamentos do mês'}</Text>
               <Text style={styles.centerSub}>
-                {activityId ? `${sim.records.length} lançamento(s) em ${monthLabel}. Altere início, fim, quantidade ou preço: salva ao sair da célula.` : 'Escolha uma tarefa na lista da esquerda.'}
+                {activityId ? `${sim.records.length} lançamento(s) em ${monthLabel}. Altere a quantidade ou o preço: salva ao sair da célula.` : 'Escolha uma tarefa na lista da esquerda.'}
               </Text>
             </View>
             {sim.hasQty && activityId ? (
@@ -271,15 +276,13 @@ export function SimuladorDesktop() {
             ) : null}
           </View>
           {sim.error ? <Text style={styles.errBar}>{sim.error}</Text> : null}
-          <ScrollView horizontal contentContainerStyle={{ minWidth: 760 }} style={{ flex: 1 }}>
-            <View style={{ flex: 1, minWidth: 760 }}>
+          <ScrollView horizontal contentContainerStyle={{ minWidth: 620 }} style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 620 }}>
               <View style={[styles.tr, styles.th]}>
                 <Text style={[styles.thText, { width: 52 }]}>Data</Text>
                 <Text style={[styles.thText, { flex: 1, minWidth: 118 }]}>Funcionário</Text>
                 <Text style={[styles.thText, { width: 70 }]}>Projeto</Text>
-                <Text style={[styles.thText, { width: 56 }]}>Início</Text>
-                <Text style={[styles.thText, { width: 56 }]}>Fim</Text>
-                <Text style={[styles.thText, { width: 48, textAlign: 'right' }]}>Horas</Text>
+                <Text style={[styles.thText, { width: 52, textAlign: 'right' }]}>Horas</Text>
                 <Text style={[styles.thText, { width: 74, textAlign: 'right' }]}>{unit ?? 'Qtd'}</Text>
                 <Text style={[styles.thText, { width: 40 }]}>Base</Text>
                 <Text style={[styles.thText, { width: 74, textAlign: 'right' }]}>Preço</Text>
@@ -405,13 +408,11 @@ export function SimuladorDesktop() {
 
 /** Uma linha da tabela real: salva ao sair da célula. */
 function RecordRow({ r, reason, qtyFieldId, onChanged }: { r: SimRecord; reason: string | null; qtyFieldId: string | null; onChanged: () => Promise<void> | void }) {
-  const [start, setStart] = useState(r.start_time ?? '');
-  const [end, setEnd] = useState(r.end_time ?? '');
   const [qty, setQty] = useState(r.qty === null ? '' : String(r.qty).replace('.', ','));
   const [price, setPrice] = useState(r.price === null ? '' : priceToText(r.price));
   const [status, setStatus] = useState<'idle' | 'saving' | 'ok' | 'err'>('idle');
   const [msg, setMsg] = useState('');
-  useEffect(() => { setStart(r.start_time ?? ''); setEnd(r.end_time ?? ''); setQty(r.qty === null ? '' : String(r.qty).replace('.', ',')); setPrice(r.price === null ? '' : priceToText(r.price)); }, [r.start_time, r.end_time, r.qty, r.price]);
+  useEffect(() => { setQty(r.qty === null ? '' : String(r.qty).replace('.', ',')); setPrice(r.price === null ? '' : priceToText(r.price)); }, [r.start_time, r.end_time, r.qty, r.price]);
 
   async function run(fn: () => Promise<void>, revert: () => void) {
     setStatus('saving'); setMsg('');
@@ -427,13 +428,6 @@ function RecordRow({ r, reason, qtyFieldId, onChanged }: { r: SimRecord; reason:
     }
   }
 
-  function commitTimes() {
-    const s = normalizeTime(start); const e = normalizeTime(end);
-    if (!r.id) return;
-    if (!s || !e) { setStart(r.start_time ?? ''); setEnd(r.end_time ?? ''); setStatus('err'); setMsg('Horário inválido (use 07:00).'); return; }
-    if (s === r.start_time && e === r.end_time) { setStart(s); setEnd(e); return; }
-    run(() => saveTimes(r.id as string, s, e), () => { setStart(r.start_time ?? ''); setEnd(r.end_time ?? ''); });
-  }
   function commitQty() {
     if (!r.id || r.basis !== 'quantidade') return;
     const cur = r.qty === null ? '' : String(r.qty);
@@ -459,9 +453,7 @@ function RecordRow({ r, reason, qtyFieldId, onChanged }: { r: SimRecord; reason:
         {status === 'err' && msg ? <Text style={styles.rowErr}>{msg}</Text> : null}
       </View>
       <Text style={[styles.td, { width: 70 }]} numberOfLines={1}>{r.project_name ?? '—'}</Text>
-      <TextInput style={[styles.cell, { width: 56 }]} value={start} onChangeText={setStart} onBlur={commitTimes} onSubmitEditing={commitTimes} selectTextOnFocus accessibilityLabel={`Início ${r.name} ${r.work_date}`} />
-      <TextInput style={[styles.cell, { width: 56 }]} value={end} onChangeText={setEnd} onBlur={commitTimes} onSubmitEditing={commitTimes} selectTextOnFocus accessibilityLabel={`Fim ${r.name} ${r.work_date}`} />
-      <Text style={[styles.td, { width: 48, textAlign: 'right' }]}>{formatMoney(r.hours, 2)}</Text>
+      <Text style={[styles.td, { width: 52, textAlign: 'right' }]}>{fmtHours(r.hours)}</Text>
       {r.basis === 'quantidade' ? (
         <TextInput
           style={[styles.cell, { width: 74, textAlign: 'right' }]}
