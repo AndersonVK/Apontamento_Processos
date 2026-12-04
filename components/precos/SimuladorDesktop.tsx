@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../lib/supabase';
 import { useGoBack } from '../../lib/nav';
 import { usePricingSimulation } from '../../hooks/usePricingSimulation';
+import { useProjects } from '../../hooks/useProjects';
 import { usePricingTasks, useMonthTotals, useTeamsList } from '../../hooks/usePricingMonth';
 import { PrecosMenu } from './PrecosMenu';
 import { HoursParam } from './HoursParam';
@@ -47,10 +48,12 @@ export function SimuladorDesktop() {
   const goBack = useGoBack();
   const today = localDateIso();
   const teams = useTeamsList();
+  const { projects } = useProjects(true);
   const [month, setMonth] = useState(monthStart(today));
   const from = month;
   const to = monthEnd(month);
   const [teamId, setTeamId] = useState('');
+  const [projectId, setProjectId] = useState('');
   const [activityId, setActivityId] = useState('');
   const [basisSel, setBasisSel] = useState<Basis | null>(null);
   const [params, setParams] = useState<SimParams>(DEFAULT_PARAMS);
@@ -61,9 +64,9 @@ export function SimuladorDesktop() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const { tasks, loading: loadingTasks, reload: reloadTasks } = usePricingTasks(from, to, teamId);
-  const sim = usePricingSimulation(activityId, teamId, from, to);
-  const { totals, deltas, reload: reloadTotals } = useMonthTotals(from, to, teamId);
+  const { tasks, loading: loadingTasks, reload: reloadTasks } = usePricingTasks(from, to, teamId, projectId);
+  const sim = usePricingSimulation(activityId, teamId, from, to, projectId);
+  const { totals, deltas, reload: reloadTotals } = useMonthTotals(from, to, teamId, projectId);
 
   const defaultBasis: Basis = sim.hasQty ? 'quantidade' : 'hora';
   const basis: Basis = basisSel ?? defaultBasis;
@@ -71,13 +74,13 @@ export function SimuladorDesktop() {
   const unit = sim.unit;
   const unitLabel = basis === 'hora' ? 'hora' : unit ? unit.replace(/s$/, '') : 'unidade';
 
-  // ao trocar de mês/equipe, a tarefa escolhida continua se ainda existir
+  // ao trocar de mês/equipe/projeto, a tarefa escolhida continua se ainda existir
   useEffect(() => {
     if (activityId && !loadingTasks && !tasks.some((t) => t.activity_id === activityId)) setActivityId('');
   }, [tasks, loadingTasks, activityId]);
   useEffect(() => { setBasisSel(null); setPriceText(''); }, [activityId]);
 
-  const result = useMemo(() => simulate(sim.records, basis, params, false), [sim.records, basis, params]);
+  const result = useMemo(() => simulate(sim.records, basis, params, !!projectId), [sim.records, basis, params, projectId]);
   const prices = bandPrices(result.band);
   const price = parsePrice(priceText);
   // ranking: melhores no topo (sem preço ainda, ordena pela produção)
@@ -113,13 +116,13 @@ export function SimuladorDesktop() {
     const n = result.counts.total;
     const ok = await confirmAction(
       'Aplicar o preço',
-      `Aplicar ${formatPrice(price)} por ${unitLabel} a todos os dias de ${activity?.activity_name ?? 'esta tarefa'} neste mês${teamId ? ` só para a equipe ${teams.find((t) => t.id === teamId)?.name ?? ''} (ficam como preço próprio quando diferem do preço do dia)` : ' (todas as equipes; os que têm preço próprio não mudam)'}? São ${n} lançamentos nesta base.`,
+      `Aplicar ${formatPrice(price)} por ${unitLabel} a todos os dias de ${activity?.activity_name ?? 'esta tarefa'} neste mês${projectId ? ` no projeto ${projects.find((x) => x.id === projectId)?.name ?? ''}` : ''}${teamId ? ` só para a equipe ${teams.find((t) => t.id === teamId)?.name ?? ''} (ficam como preço próprio quando diferem do preço do dia)` : ' (todas as equipes; os que têm preço próprio não mudam)'}? São ${n} lançamentos nesta base.`,
       'Aplicar'
     );
     if (!ok) return;
     setBusy(true);
     try {
-      const r = await applyPriceRange(activityId, teamId, basis, from, to, price);
+      const r = await applyPriceRange(activityId, teamId, basis, from, to, price, projectId);
       await afterChange();
       showMessage('Preço aplicado', `${formatPrice(price)} por ${unitLabel}: ${r.records} lançamentos em ${r.groups} dia(s). ${r.exceptions_kept ? `${r.exceptions_kept} com preço próprio ficaram como estavam.` : ''}`);
     } catch (e: any) {
@@ -132,16 +135,16 @@ export function SimuladorDesktop() {
   async function saveReference() {
     if (!activityId || price === null) return;
     if (basis !== defaultBasis) { showMessage('Referência', 'A referência vale para a base normal da atividade.'); return; }
-    const scope = 'todos os projetos';
+    const scope = projectId ? projects.find((x) => x.id === projectId)?.name ?? 'o projeto' : 'todos os projetos';
     if (!(await confirmAction('Usar como referência', `Gravar ${formatPrice(price)} como preço de referência de ${activity?.activity_name} (${scope})?`, 'Gravar'))) return;
     try {
       let q = supabase.from('activity_reference_prices').select('id').eq('activity_id', activityId);
-      q = q.is('project_id', null);
+      q = projectId ? q.eq('project_id', projectId) : q.is('project_id', null);
       const { data: existing, error: e1 } = await q.maybeSingle();
       if (e1) throw e1;
       const res = existing
         ? await supabase.from('activity_reference_prices').update({ unit_value: price }).eq('id', (existing as any).id)
-        : await supabase.from('activity_reference_prices').insert({ activity_id: activityId, project_id: null, unit_value: price });
+        : await supabase.from('activity_reference_prices').insert({ activity_id: activityId, project_id: projectId || null, unit_value: price });
       if (res.error) throw res.error;
       setTouched((s) => new Set(s).add(activityId));
       showMessage('Referência gravada', `${formatPrice(price)} por ${unitLabel}.`);
@@ -185,6 +188,13 @@ export function SimuladorDesktop() {
             options={[{ label: 'Todas as equipes', value: '' }, ...teams.map((t) => ({ label: t.name, value: t.id }))]}
             value={teamId}
             onChange={setTeamId}
+          />
+          <Select
+            label="Projeto"
+            placeholder="Todos os projetos"
+            options={[{ label: 'Todos os projetos', value: '' }, ...projects.map((x) => ({ label: x.name, value: x.id }))]}
+            value={projectId}
+            onChange={setProjectId}
           />
 
           <Pressable style={styles.paramsHead} onPress={() => setShowParams((v) => !v)}>
@@ -399,7 +409,7 @@ export function SimuladorDesktop() {
             totals={totals}
             deltas={deltas}
             monthLabel={monthLabel}
-            teamName={teamId ? teams.find((t) => t.id === teamId)?.name : undefined}
+            teamName={[teamId ? teams.find((t) => t.id === teamId)?.name : '', projectId ? projects.find((x) => x.id === projectId)?.name : ''].filter(Boolean).join(' · ') || undefined}
           />
         </View>
       </View>

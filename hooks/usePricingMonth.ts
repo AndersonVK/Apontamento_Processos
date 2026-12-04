@@ -21,25 +21,25 @@ export interface MonthTotal {
 }
 
 /** Tarefas executadas no período (com projeto opcional). */
-export function usePricingTasks(from: string, to: string, teamId: string) {
+export function usePricingTasks(from: string, to: string, teamId: string, projectId = '') {
   const [tasks, setTasks] = useState<MonthTask[]>([]);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
-    const { data } = await supabase.rpc('pricing_tasks', { p_from: from, p_to: to, p_team: teamId || null });
+    const { data } = await supabase.rpc('pricing_tasks', { p_from: from, p_to: to, p_team: teamId || null, p_project: projectId || null });
     setTasks(((data as any[]) ?? []).map((t) => ({ ...t, hours: Number(t.hours), total: Number(t.total) })) as MonthTask[]);
     setLoading(false);
-  }, [from, to, teamId]);
+  }, [from, to, teamId, projectId]);
   useEffect(() => { setLoading(true); load(); }, [load]);
   return { tasks, loading, reload: load };
 }
 
 /** Total real do período por funcionário, com a variação desde a última leitura. */
-export function useMonthTotals(from: string, to: string, teamId: string) {
+export function useMonthTotals(from: string, to: string, teamId: string, projectId = '') {
   const [totals, setTotals] = useState<MonthTotal[]>([]);
   const [deltas, setDeltas] = useState<Record<string, number>>({});
   const prevRef = useRef<MonthTotal[]>([]);
   const load = useCallback(async () => {
-    const { data } = await supabase.rpc('pricing_month_totals', { p_from: from, p_to: to, p_team: teamId || null });
+    const { data } = await supabase.rpc('pricing_month_totals', { p_from: from, p_to: to, p_team: teamId || null, p_project: projectId || null });
     const next = ((data as any[]) ?? []).map((t) => ({ ...t, total: Number(t.total), hours: Number(t.hours) })) as MonthTotal[];
     const prevMap = new Map(prevRef.current.map((p) => [p.employee_id, p.total]));
     const d: Record<string, number> = {};
@@ -52,7 +52,7 @@ export function useMonthTotals(from: string, to: string, teamId: string) {
     prevRef.current = next;
     setDeltas(d);
     setTotals(next);
-  }, [from, to, teamId]);
+  }, [from, to, teamId, projectId]);
   useEffect(() => { prevRef.current = []; setTotals([]); setDeltas({}); load(); }, [load]);
   return { totals, deltas, reload: load };
 }
