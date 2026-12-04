@@ -561,7 +561,10 @@ function RecordRow({ r, reason, qtyFieldId, onChanged, label, sub }: { r: SimRec
         selectTextOnFocus
         accessibilityLabel={`Preço ${r.name} ${r.work_date}`}
       />
-      <Text style={[styles.td, { width: 80, textAlign: 'right', fontWeight: '700' }]}>{total === null ? '—' : formatMoney(total, 2)}</Text>
+      <View style={{ width: 80, alignItems: 'flex-end' }}>
+        <Text style={[styles.td, { fontWeight: '700' }]}>{total === null ? '—' : formatMoney(total, 2)}</Text>
+        {total !== null && r.hours > 0 ? <Text style={styles.reason}>{formatMoney(total / r.hours, 2)}/h</Text> : null}
+      </View>
       <View style={{ width: 22, alignItems: 'center' }}>
         {status === 'saving' ? <ActivityIndicator size="small" color={Colors.primary} /> : status === 'ok' ? <Ionicons name="checkmark" size={16} color={Colors.primary} /> : status === 'err' ? <Ionicons name="alert-circle" size={16} color={Colors.danger} /> : null}
       </View>
