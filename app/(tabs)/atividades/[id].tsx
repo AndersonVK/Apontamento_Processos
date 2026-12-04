@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../lib/nav';
 import React, { useCallback, useState } from 'react';
 import {
   View,
@@ -22,6 +23,7 @@ import { showMessage, confirmAction } from '../../../lib/dialog';
 export default function EditAtividadeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const goBack = useGoBack();
   const [activity, setActivity] = useState<Activity | null>(null);
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -54,7 +56,7 @@ export default function EditAtividadeScreen() {
       showMessage('Erro', error.message);
       return;
     }
-    router.back();
+    goBack();
   }
 
   if (!activity) return null;

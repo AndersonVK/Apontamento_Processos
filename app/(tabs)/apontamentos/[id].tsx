@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../lib/nav';
 import React, { useCallback, useState } from 'react';
 import {
   View,
@@ -24,6 +25,7 @@ export default function ApontamentoDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile } = useAuth();
   const router = useRouter();
+  const goBack = useGoBack();
   const [apontamento, setApontamento] = useState<Apontamento | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -59,7 +61,7 @@ export default function ApontamentoDetailScreen() {
       return;
     }
     notifyQueueChange();
-    router.back();
+    goBack();
   }
 
   if (loading) {

@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { BackButton } from '../../../components/ui/BackButton';
 import { Colors } from '../../../constants/colors';
 
 export default function AtividadesLayout() {
@@ -9,6 +10,7 @@ export default function AtividadesLayout() {
         headerTitleStyle: { fontWeight: '700', color: Colors.text },
         headerShadowVisible: false,
         headerTintColor: Colors.primary,
+        headerLeft: () => <BackButton />,
         headerBackTitle: 'Voltar',
       }}
     >

@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../../lib/nav';
 import React, { useEffect, useState } from 'react';
 import { Text, StyleSheet, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -17,6 +18,7 @@ export default function EquipeFormScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === 'new';
   const router = useRouter();
+  const goBack = useGoBack();
   const [name, setName] = useState('');
   const [leaderId, setLeaderId] = useState('');
   const [previousLeaderId, setPreviousLeaderId] = useState('');
@@ -122,7 +124,7 @@ export default function EquipeFormScreen() {
       if (previousLeaderId && previousLeaderId !== leaderId) {
         await supabase.from('profiles').update({ team_id: null }).eq('id', previousLeaderId).eq('team_id', teamId);
       }
-      router.back();
+      goBack();
     } catch (e: any) {
       showMessage('Erro', e?.message ?? 'Não foi possível salvar a equipe.');
     } finally {

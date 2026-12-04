@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../../lib/nav';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -14,6 +15,7 @@ import { Colors } from '../../../../constants/colors';
 
 export default function NovoUsuarioScreen() {
   const router = useRouter();
+  const goBack = useGoBack();
   const { profile: me } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -56,7 +58,7 @@ export default function NovoUsuarioScreen() {
         'Usuário criado',
         `Entrada: ${email.trim().toLowerCase()}\nSenha temporária: ${password}\n\nPasse estes dados à pessoa e peça para trocar a senha em Configurações → Alterar minha senha.`
       );
-      router.back();
+      goBack();
     } catch (e: any) {
       showMessage('Não foi possível criar', e?.message ?? 'Tente novamente.');
     } finally {

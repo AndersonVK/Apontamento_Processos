@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../lib/nav';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -26,6 +27,7 @@ import { localDateIso } from '../../../lib/date';
 
 export default function NewFuncionarioScreen() {
   const router = useRouter();
+  const goBack = useGoBack();
   const [name, setName] = useState('');
   const [registration, setRegistration] = useState('');
   const [cpf, setCpf] = useState('');
@@ -84,7 +86,7 @@ export default function NewFuncionarioScreen() {
       showMessage('Erro', error.code === '23505' ? 'Já existe um funcionário com este CPF.' : error.code === '23502' ? 'Informe a data de início.' : error.message);
     } else {
       notifyEmployeesChanged();
-      router.back();
+      goBack();
     }
     setSaving(false);
   }

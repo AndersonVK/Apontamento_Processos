@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../../lib/nav';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -16,6 +17,7 @@ export default function UsuarioEditScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile: me } = useAuth();
   const router = useRouter();
+  const goBack = useGoBack();
   const [target, setTarget] = useState<Profile | null>(null);
   const [name, setName] = useState('');
   const [role, setRole] = useState<UserRole>('worker');
@@ -83,7 +85,7 @@ export default function UsuarioEditScreen() {
       showMessage('Erro', error?.message ?? 'Sem permissão para alterar este usuário.');
       return;
     }
-    router.back();
+    goBack();
   }
 
   return (

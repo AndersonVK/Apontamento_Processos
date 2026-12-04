@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../lib/nav';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -21,6 +22,7 @@ import { Colors } from '../../../constants/colors';
 
 export default function BatchApontamentoScreen() {
   const router = useRouter();
+  const goBack = useGoBack();
   const params = useLocalSearchParams<{
     employees: string;
     work_date: string;
@@ -113,7 +115,7 @@ export default function BatchApontamentoScreen() {
     }
     setSaving(false);
     if (failed.length === 0) {
-      router.back();
+      goBack();
       return;
     }
     setRemaining(failed.map((f) => f.id));

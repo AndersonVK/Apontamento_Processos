@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../lib/nav';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
@@ -42,6 +43,7 @@ function explain(e: { code?: string; message?: string }) {
 export default function EditFuncionarioScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const goBack = useGoBack();
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [name, setName] = useState('');
   const [registration, setRegistration] = useState('');
@@ -207,7 +209,7 @@ export default function EditFuncionarioScreen() {
     }
     setSaving(false);
     notifyEmployeesChanged();
-    router.back();
+    goBack();
   }
 
   async function changeStatus(active: boolean) {
@@ -238,7 +240,7 @@ export default function EditFuncionarioScreen() {
       return;
     }
     notifyEmployeesChanged();
-    router.back();
+    goBack();
   }
 
   return (

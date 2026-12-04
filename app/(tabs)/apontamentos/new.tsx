@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../lib/nav';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -36,6 +37,7 @@ function todayIso() {
 
 export default function NewApontamentoScreen() {
   const router = useRouter();
+  const goBack = useGoBack();
   const params = useLocalSearchParams<{
     employee_id?: string;
     work_date?: string;
@@ -202,7 +204,7 @@ export default function NewApontamentoScreen() {
       if (addAnother) {
         setForm((f) => ({ ...f, employee_id: '', notes: '', field_values: {} }));
       } else {
-        router.back();
+        goBack();
       }
     } catch (err: any) {
       showMessage('Erro', err.message ?? 'Não foi possível salvar.');

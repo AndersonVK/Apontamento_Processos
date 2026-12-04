@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../lib/nav';
 import React, { useState } from 'react';
 import {
   View,
@@ -41,6 +42,7 @@ function makeField(): DraftField {
 
 export default function NewAtividadeScreen() {
   const router = useRouter();
+  const goBack = useGoBack();
   const [name, setName] = useState('');
   const [fields, setFields] = useState<DraftField[]>([]);
   const [saving, setSaving] = useState(false);
@@ -123,7 +125,7 @@ export default function NewAtividadeScreen() {
       }
     }
 
-    router.back();
+    goBack();
     setSaving(false);
   }
 

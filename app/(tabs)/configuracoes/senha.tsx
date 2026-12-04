@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../lib/nav';
 import React, { useState } from 'react';
 import { Text, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -9,6 +10,7 @@ import { Colors } from '../../../constants/colors';
 
 export default function AlterarSenhaScreen() {
   const router = useRouter();
+  const goBack = useGoBack();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
@@ -26,7 +28,7 @@ export default function AlterarSenhaScreen() {
       return;
     }
     showMessage('Senha alterada', 'Use a nova senha no próximo login.');
-    router.back();
+    goBack();
   }
 
   return (

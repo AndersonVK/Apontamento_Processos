@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../../lib/nav';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -13,6 +14,7 @@ import { showMessage, confirmAction } from '../../../../lib/dialog';
 export default function NewFieldScreen() {
   const { activityId } = useLocalSearchParams<{ activityId: string }>();
   const router = useRouter();
+  const goBack = useGoBack();
   const [name, setName] = useState('');
   const [type, setType] = useState<FieldType>('number');
   const [unit, setUnit] = useState('');
@@ -65,7 +67,7 @@ export default function NewFieldScreen() {
         );
         if (optErr) throw optErr;
       }
-      router.back();
+      goBack();
     } catch (e: any) {
       showMessage('Erro', e?.message ?? 'Não foi possível salvar o campo.');
     } finally {

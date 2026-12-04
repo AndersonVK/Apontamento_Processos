@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../lib/nav';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -26,6 +27,7 @@ interface Ref {
 
 export default function ReferenciasScreen() {
   const router = useRouter();
+  const goBack = useGoBack();
   const { activities } = useActivities();
   const { projects } = useProjects(true);
   const [refs, setRefs] = useState<Ref[]>([]);
@@ -91,7 +93,7 @@ export default function ReferenciasScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityLabel="Voltar">
+        <Pressable onPress={() => goBack()} hitSlop={10} accessibilityLabel="Voltar">
           <Ionicons name="chevron-back" size={22} color={Colors.gray700} />
         </Pressable>
         <View style={{ flex: 1 }}>

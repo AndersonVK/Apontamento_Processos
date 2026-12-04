@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../../lib/nav';
 import React, { useEffect, useState } from 'react';
 import { Text, StyleSheet, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -12,6 +13,7 @@ export default function ProjetoFormScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === 'new';
   const router = useRouter();
+  const goBack = useGoBack();
   const [project, setProject] = useState<Project | null>(null);
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState('');
@@ -45,7 +47,7 @@ export default function ProjetoFormScreen() {
       showMessage('Erro', error ? explain(error) : 'Sem permissão para alterar este projeto.');
       return;
     }
-    router.back();
+    goBack();
   }
 
   async function toggleActive() {
@@ -57,7 +59,7 @@ export default function ProjetoFormScreen() {
       showMessage('Erro', explain(error));
       return;
     }
-    router.back();
+    goBack();
   }
 
   return (

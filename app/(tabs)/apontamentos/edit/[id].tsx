@@ -1,3 +1,4 @@
+import { useGoBack } from '../../../../lib/nav';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -26,6 +27,7 @@ interface ExistingValue {
 export default function EditApontamentoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const goBack = useGoBack();
   const { employees } = useEmployees(false);
   const { projects } = useProjects(true);
 
@@ -59,7 +61,7 @@ export default function EditApontamentoScreen() {
         .single();
       if (error || !data) {
         showMessage('Erro', error?.message ?? 'Apontamento não encontrado.');
-        router.back();
+        goBack();
         return;
       }
       const act = data.activity as Activity;
@@ -128,7 +130,7 @@ export default function EditApontamentoScreen() {
         }
       }
       notifyQueueChange();
-      router.back();
+      goBack();
     } catch (e: any) {
       showMessage('Erro', e?.message ?? 'Não foi possível salvar.');
     } finally {
