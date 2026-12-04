@@ -110,3 +110,7 @@ de "recusado" (a primeira parte já foi salva).
 - Painel deslizante "Total real do mês por funcionário" abre sozinho a cada alteração real, com a variação (▲▼) desde a última leitura.
 - Funções: `pricing_records`, `pricing_tasks`, `pricing_month_totals`, `set_record_price`, `apply_price_range` (migration 023).
 - Não edita: quantidade de lançamentos "por hora" (para trocar a base use a edição normal do lançamento).
+
+## Simulador: alterar tudo que está visível (anotado para depois)
+- Hoje "Aplicar a todas as linhas do mês" pula lançamentos com preço próprio (exceção) quando nenhuma equipe está escolhida, e só atua na base de pagamento selecionada (quantidade ou hora).
+- Quero poder alterar **tudo que está visível** na tela do meio: incluir as exceções e, se for o caso, as duas bases. Ideias: opção "incluir lançamentos com preço próprio" no botão, aplicar exatamente às linhas filtradas/visíveis, e normalizar as exceções antigas (preço do dia desatualizado).
