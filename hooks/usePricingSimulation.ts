@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { SimRecord } from '../lib/simulation';
 
 /** Lançamentos de uma atividade no período (só gerente/diretor). */
-export function usePricingSimulation(activityId: string, projectId: string, from: string, to: string) {
+export function usePricingSimulation(activityId: string, teamId: string, from: string, to: string) {
   const [records, setRecords] = useState<SimRecord[]>([]);
   const [hasQty, setHasQty] = useState(false);
   const [unit, setUnit] = useState<string | null>(null);
@@ -24,7 +24,7 @@ export function usePricingSimulation(activityId: string, projectId: string, from
     }
     try {
       const { data, error: err } = await supabase.rpc('pricing_simulation', {
-        p_activity: activityId, p_project: projectId || null, p_from: from, p_to: to,
+        p_activity: activityId, p_team: teamId || null, p_from: from, p_to: to,
       });
       if (err) throw err;
       const d = data as any;
@@ -41,7 +41,7 @@ export function usePricingSimulation(activityId: string, projectId: string, from
       setError(e?.message ?? 'Não foi possível carregar os lançamentos.');
     }
     setLoading(false);
-  }, [activityId, projectId, from, to]);
+  }, [activityId, teamId, from, to]);
 
   useEffect(() => { load(); }, [load]);
 

@@ -3,9 +3,8 @@ import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Animated, Act
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../lib/supabase';
 import { useGoBack } from '../../lib/nav';
-import { useProjects } from '../../hooks/useProjects';
 import { usePricingSimulation } from '../../hooks/usePricingSimulation';
-import { usePricingTasks, useMonthTotals } from '../../hooks/usePricingMonth';
+import { usePricingTasks, useMonthTotals, useTeamsList } from '../../hooks/usePricingMonth';
 import { PrecosMenu } from './PrecosMenu';
 import { Select } from '../ui/Select';
 import { CheckRow } from '../ui/Sheet';
@@ -41,11 +40,11 @@ const WARN_COLOR: Record<SimWarning['level'], { bar: string; bg: string }> = {
 export function SimuladorDesktop() {
   const goBack = useGoBack();
   const today = localDateIso();
-  const { projects } = useProjects(true);
+  const teams = useTeamsList();
   const [month, setMonth] = useState(monthStart(today));
   const from = month;
   const to = monthEnd(month);
-  const [projectId, setProjectId] = useState('');
+  const [teamId, setTeamId] = useState('');
   const [activityId, setActivityId] = useState('');
   const [basisSel, setBasisSel] = useState<Basis | null>(null);
   const [params, setParams] = useState<SimParams>(DEFAULT_PARAMS);
@@ -56,9 +55,9 @@ export function SimuladorDesktop() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const { tasks, loading: loadingTasks, reload: reloadTasks } = usePricingTasks(from, to, projectId);
-  const sim = usePricingSimulation(activityId, projectId, from, to);
-  const { totals, deltas, reload: reloadTotals } = useMonthTotals(from, to, projectId);
+  const { tasks, loading: loadingTasks, reload: reloadTasks } = usePricingTasks(from, to, teamId);
+  const sim = usePricingSimulation(activityId, teamId, from, to);
+  const { totals, deltas, reload: reloadTotals } = useMonthTotals(from, to, teamId);
 
   const defaultBasis: Basis = sim.hasQty ? 'quantidade' : 'hora';
   const basis: Basis = basisSel ?? defaultBasis;
@@ -66,16 +65,22 @@ export function SimuladorDesktop() {
   const unit = sim.unit;
   const unitLabel = basis === 'hora' ? 'hora' : unit ? unit.replace(/s$/, '') : 'unidade';
 
-  // ao trocar de mês/projeto, a tarefa escolhida continua se ainda existir
+  // ao trocar de mês/equipe, a tarefa escolhida continua se ainda existir
   useEffect(() => {
     if (activityId && !loadingTasks && !tasks.some((t) => t.activity_id === activityId)) setActivityId('');
   }, [tasks, loadingTasks, activityId]);
   useEffect(() => { setBasisSel(null); setPriceText(''); }, [activityId]);
 
-  const result = useMemo(() => simulate(sim.records, basis, params, !!projectId), [sim.records, basis, params, projectId]);
+  const result = useMemo(() => simulate(sim.records, basis, params, false), [sim.records, basis, params]);
   const prices = bandPrices(result.band);
   const price = parsePrice(priceText);
-  const earnings = result.people.map((p) => ({ p, e: price === null ? null : monthlyEarning(p, price, basis, params) }));
+  // ranking: melhores no topo (sem preço ainda, ordena pela produção)
+  const earnings = result.people
+    .map((p) => ({ p, e: price === null ? null : monthlyEarning(p, price, basis, params) }))
+    .sort((a, b) => {
+      const k = (x: { p: (typeof result.people)[number]; e: number | null }) => (x.e !== null ? x.e : basis === 'quantidade' ? x.p.rate ?? 0 : x.p.hours);
+      return k(b) - k(a) || a.p.name.localeCompare(b.p.name);
+    });
   const avgEarn = (() => {
     const xs = earnings.map((x) => x.e).filter((x): x is number => x !== null);
     return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
@@ -102,13 +107,13 @@ export function SimuladorDesktop() {
     const n = result.counts.total;
     const ok = await confirmAction(
       'Aplicar o preço',
-      `Aplicar ${formatPrice(price)} por ${unitLabel} a todos os dias de ${activity?.activity_name ?? 'esta tarefa'} neste mês${projectId ? '' : ' (todos os projetos)'}? São ${n} lançamentos nesta base; os que têm preço próprio (exceção) não mudam.`,
+      `Aplicar ${formatPrice(price)} por ${unitLabel} a todos os dias de ${activity?.activity_name ?? 'esta tarefa'} neste mês${teamId ? ` só para a equipe ${teams.find((t) => t.id === teamId)?.name ?? ''} (ficam como preço próprio quando diferem do preço do dia)` : ' (todas as equipes; os que têm preço próprio não mudam)'}? São ${n} lançamentos nesta base.`,
       'Aplicar'
     );
     if (!ok) return;
     setBusy(true);
     try {
-      const r = await applyPriceRange(activityId, projectId, basis, from, to, price);
+      const r = await applyPriceRange(activityId, teamId, basis, from, to, price);
       await afterChange();
       showMessage('Preço aplicado', `${formatPrice(price)} por ${unitLabel}: ${r.records} lançamentos em ${r.groups} dia(s). ${r.exceptions_kept ? `${r.exceptions_kept} com preço próprio ficaram como estavam.` : ''}`);
     } catch (e: any) {
@@ -121,16 +126,16 @@ export function SimuladorDesktop() {
   async function saveReference() {
     if (!activityId || price === null) return;
     if (basis !== defaultBasis) { showMessage('Referência', 'A referência vale para a base normal da atividade.'); return; }
-    const scope = projectId ? projects.find((p) => p.id === projectId)?.name ?? 'o projeto' : 'todos os projetos';
+    const scope = 'todos os projetos';
     if (!(await confirmAction('Usar como referência', `Gravar ${formatPrice(price)} como preço de referência de ${activity?.activity_name} (${scope})?`, 'Gravar'))) return;
     try {
       let q = supabase.from('activity_reference_prices').select('id').eq('activity_id', activityId);
-      q = projectId ? q.eq('project_id', projectId) : q.is('project_id', null);
+      q = q.is('project_id', null);
       const { data: existing, error: e1 } = await q.maybeSingle();
       if (e1) throw e1;
       const res = existing
         ? await supabase.from('activity_reference_prices').update({ unit_value: price }).eq('id', (existing as any).id)
-        : await supabase.from('activity_reference_prices').insert({ activity_id: activityId, project_id: projectId || null, unit_value: price });
+        : await supabase.from('activity_reference_prices').insert({ activity_id: activityId, project_id: null, unit_value: price });
       if (res.error) throw res.error;
       setTouched((s) => new Set(s).add(activityId));
       showMessage('Referência gravada', `${formatPrice(price)} por ${unitLabel}.`);
@@ -169,11 +174,11 @@ export function SimuladorDesktop() {
             </Pressable>
           </View>
           <Select
-            label="Projeto"
-            placeholder="Todos os projetos"
-            options={[{ label: 'Todos os projetos', value: '' }, ...projects.map((p) => ({ label: p.name, value: p.id }))]}
-            value={projectId}
-            onChange={setProjectId}
+            label="Equipe"
+            placeholder="Todas as equipes"
+            options={[{ label: 'Todas as equipes', value: '' }, ...teams.map((t) => ({ label: t.name, value: t.id }))]}
+            value={teamId}
+            onChange={setTeamId}
           />
 
           <Pressable style={styles.paramsHead} onPress={() => setShowParams((v) => !v)}>
@@ -352,10 +357,10 @@ export function SimuladorDesktop() {
 
                 <Text style={styles.section}>Ganho por mês de cada pessoa ({params.days} dias × {params.hoursPerDay} h)</Text>
                 <View style={styles.table}>
-                  {earnings.map(({ p, e }) => (
+                  {earnings.map(({ p, e }, idx) => (
                     <View key={p.employee_id} style={styles.row}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.name} numberOfLines={1}>{p.name}{p.flag === 'fast' ? '  ▲' : p.flag === 'slow' ? '  ▼' : ''}</Text>
+                        <Text style={styles.name} numberOfLines={1}>{idx + 1}º  {p.name}{p.flag === 'fast' ? '  ▲' : p.flag === 'slow' ? '  ▼' : ''}</Text>
                         <Text style={styles.rowSub}>
                           {basis === 'quantidade' ? `${formatMoney(p.rate ?? 0, 0)} ${unit ?? 'un.'}/h · ` : ''}{formatMoney(p.hours, 1)} h · {p.days} dia(s)
                         </Text>
@@ -390,7 +395,7 @@ export function SimuladorDesktop() {
             totals={totals}
             deltas={deltas}
             monthLabel={monthLabel}
-            projectName={projectId ? projects.find((p) => p.id === projectId)?.name : undefined}
+            teamName={teamId ? teams.find((t) => t.id === teamId)?.name : undefined}
           />
         </View>
       </View>
@@ -493,9 +498,9 @@ function RecordRow({ r, reason, qtyFieldId, onChanged }: { r: SimRecord; reason:
 }
 
 /** Janela que desliza da direita cobrindo quase toda a coluna: total real do mês de cada funcionário. */
-function TotalsPanel({ open, onClose, totals, deltas, monthLabel, projectName }: {
+function TotalsPanel({ open, onClose, totals, deltas, monthLabel, teamName }: {
   open: boolean; onClose: () => void; totals: { employee_id: string; name: string; total: number; hours: number; records: number; unpriced: number }[];
-  deltas: Record<string, number>; monthLabel: string; projectName?: string;
+  deltas: Record<string, number>; monthLabel: string; teamName?: string;
 }) {
   const [w, setW] = useState(380);
   const x = useRef(new Animated.Value(1)).current;
@@ -514,17 +519,17 @@ function TotalsPanel({ open, onClose, totals, deltas, monthLabel, projectName }:
       <View style={styles.panelHead}>
         <View style={{ flex: 1 }}>
           <Text style={styles.panelTitle}>Total real do mês por funcionário</Text>
-          <Text style={styles.panelSub}>{monthLabel}{projectName ? ` · ${projectName}` : ''} · todas as tarefas</Text>
+          <Text style={styles.panelSub}>{monthLabel}{teamName ? ` · ${teamName}` : ''} · todas as tarefas</Text>
         </View>
         <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fechar totais"><Ionicons name="close" size={22} color={Colors.gray600} /></Pressable>
       </View>
       <ScrollView contentContainerStyle={{ padding: 12, gap: 2 }}>
-        {totals.map((t) => {
+        {[...totals].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)).map((t, idx) => {
           const d = deltas[t.employee_id];
           return (
             <View key={t.employee_id} style={[styles.prow, d !== undefined && { backgroundColor: d >= 0 ? '#ecfdf5' : Colors.dangerLight }]}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.name} numberOfLines={1}>{t.name}</Text>
+                <Text style={styles.name} numberOfLines={1}>{idx + 1}º  {t.name}</Text>
                 <Text style={styles.rowSub}>
                   {formatMoney(t.hours, 0)} h · {t.records} lanç.
                   {t.unpriced ? <Text style={{ color: '#b45309', fontWeight: '700' }}>{`  · ${t.unpriced} sem preço`}</Text> : null}
@@ -621,16 +626,16 @@ const styles = StyleSheet.create({
   totalsBtnText: { flex: 1, fontSize: 12, fontWeight: '700', color: Colors.primaryDark },
   totalsBtnValue: { fontSize: 13, fontWeight: '800', color: Colors.primaryDark },
   band: { flexDirection: 'row', gap: 8 },
-  bandCol: { flex: 1, backgroundColor: Colors.gray50, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, padding: 10, gap: 2 },
-  bandLabel: { fontSize: 11, color: Colors.gray500, fontWeight: '600' },
-  bandPrice: { fontSize: 20, fontWeight: '800', color: Colors.text },
-  bandWho: { fontSize: 11, color: Colors.textSecondary },
-  inputBox: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch', borderWidth: 1, borderColor: Colors.border, borderRadius: 10, paddingHorizontal: 12, backgroundColor: Colors.white },
-  rs: { fontSize: 16, color: Colors.gray500, fontWeight: '600' },
-  input: { flex: 1, minWidth: 0, width: '100%' as any, fontSize: 22, fontWeight: '700', color: Colors.text, paddingVertical: 8 },
-  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  quickBtn: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: Colors.gray100 },
-  quickText: { fontSize: 12, fontWeight: '700', color: Colors.gray700 },
+  bandCol: { flex: 1, backgroundColor: Colors.gray50, borderRadius: 8, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 8, paddingVertical: 6, gap: 0 },
+  bandLabel: { fontSize: 10, color: Colors.gray500, fontWeight: '600' },
+  bandPrice: { fontSize: 15, fontWeight: '800', color: Colors.text },
+  bandWho: { fontSize: 10, color: Colors.textSecondary },
+  inputBox: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'stretch', borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 8, backgroundColor: Colors.white },
+  rs: { fontSize: 12, color: Colors.gray500, fontWeight: '600' },
+  input: { flex: 1, minWidth: 0, width: '100%' as any, fontSize: 15, fontWeight: '700', color: Colors.text, paddingVertical: 4 },
+  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  quickBtn: { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6, backgroundColor: Colors.gray100 },
+  quickText: { fontSize: 11, fontWeight: '700', color: Colors.gray700 },
   table: { backgroundColor: Colors.white, borderRadius: 12, borderWidth: 1, borderColor: Colors.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.border },
   name: { fontSize: 13, fontWeight: '600', color: Colors.text },

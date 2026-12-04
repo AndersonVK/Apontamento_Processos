@@ -40,9 +40,9 @@ export async function saveRecordPrice(apontamentoId: string, value: number | nul
   if (error) throw error;
 }
 
-export async function applyPriceRange(activityId: string, projectId: string, basis: string, from: string, to: string, value: number) {
+export async function applyPriceRange(activityId: string, teamId: string, basis: string, from: string, to: string, value: number) {
   const { data, error } = await supabase.rpc('apply_price_range', {
-    p_activity: activityId, p_project: projectId || null, p_basis: basis, p_from: from, p_to: to, p_value: value,
+    p_activity: activityId, p_team: teamId || null, p_basis: basis, p_from: from, p_to: to, p_value: value,
   });
   if (error) throw error;
   return data as { groups: number; records: number; exceptions_kept: number };

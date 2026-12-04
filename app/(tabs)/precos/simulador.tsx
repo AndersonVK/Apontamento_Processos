@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../../lib/supabase';
 import { useGoBack } from '../../../lib/nav';
 import { useActivities } from '../../../hooks/useActivities';
-import { useProjects } from '../../../hooks/useProjects';
+import { useTeamsList } from '../../../hooks/usePricingMonth';
 import { usePricingSimulation } from '../../../hooks/usePricingSimulation';
 import { PrecosMenu } from '../../../components/precos/PrecosMenu';
 import { SimuladorDesktop } from '../../../components/precos/SimuladorDesktop';
@@ -51,9 +51,9 @@ function SimuladorMobile() {
   const goBack = useGoBack();
   const today = localDateIso();
   const { activities } = useActivities();
-  const { projects } = useProjects(true);
+  const teams = useTeamsList();
   const [activityId, setActivityId] = useState('');
-  const [projectId, setProjectId] = useState('');
+  const [teamId, setTeamId] = useState('');
   const [basis, setBasis] = useState<Basis>('quantidade');
   const [preset, setPreset] = useState<Preset>('mes');
   const [custom, setCustom] = useState({ from: monthStart(today), to: today });
@@ -67,12 +67,12 @@ function SimuladorMobile() {
   const activity = activities.find((a) => a.id === activityId);
   const activityHasQty = !!quantityFieldOf(activity?.fields);
   const defaultBasis: Basis = activityHasQty ? 'quantidade' : 'hora';
-  const { records, unit, loading, error } = usePricingSimulation(activityId, projectId, period.from, period.to);
+  const { records, unit, loading, error } = usePricingSimulation(activityId, teamId, period.from, period.to);
 
   // ao trocar de atividade, volta para a base normal dela
   useEffect(() => { setBasis(defaultBasis); setPriceText(''); }, [activityId, defaultBasis]);
 
-  const result = useMemo(() => simulate(records, basis, params, !!projectId), [records, basis, params, projectId]);
+  const result = useMemo(() => simulate(records, basis, params, false), [records, basis, params]);
   const prices = bandPrices(result.band);
   const price = parsePrice(priceText);
   const mh = monthHours(params);
@@ -85,7 +85,12 @@ function SimuladorMobile() {
   }
   function usePrice(v: number | null) { if (v !== null) setPriceText(priceToText(roundToPriceStep(v))); }
 
-  const earnings = result.people.map((p) => ({ p, e: price === null ? null : monthlyEarning(p, price, basis, params) }));
+  const earnings = result.people
+    .map((p) => ({ p, e: price === null ? null : monthlyEarning(p, price, basis, params) }))
+    .sort((a, b) => {
+      const k = (x: { p: (typeof result.people)[number]; e: number | null }) => (x.e !== null ? x.e : basis === 'quantidade' ? x.p.rate ?? 0 : x.p.hours);
+      return k(b) - k(a) || a.p.name.localeCompare(b.p.name);
+    });
   const avgEarn = (() => {
     const xs = earnings.map((x) => x.e).filter((x): x is number => x !== null);
     return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
@@ -94,17 +99,17 @@ function SimuladorMobile() {
   async function saveReference() {
     if (!activityId || price === null) return;
     if (basis !== defaultBasis) { showMessage('Referência', 'A referência vale para a base normal da atividade. Esta simulação é da outra base.'); return; }
-    const scope = projectId ? projects.find((p) => p.id === projectId)?.name ?? 'o projeto' : 'todos os projetos';
+    const scope = 'todos os projetos';
     if (!(await confirmAction('Usar como referência', `Gravar ${formatPrice(price)} como preço de referência de ${activity?.name} (${scope})?`, 'Gravar'))) return;
     setSaving(true);
     try {
       let q = supabase.from('activity_reference_prices').select('id').eq('activity_id', activityId);
-      q = projectId ? q.eq('project_id', projectId) : q.is('project_id', null);
+      q = q.is('project_id', null);
       const { data: existing, error: e1 } = await q.maybeSingle();
       if (e1) throw e1;
       const res = existing
         ? await supabase.from('activity_reference_prices').update({ unit_value: price }).eq('id', (existing as any).id)
-        : await supabase.from('activity_reference_prices').insert({ activity_id: activityId, project_id: projectId || null, unit_value: price });
+        : await supabase.from('activity_reference_prices').insert({ activity_id: activityId, project_id: null, unit_value: price });
       if (res.error) throw res.error;
       showMessage('Referência gravada', `${formatPrice(price)} por ${unitLabel}.`);
     } catch (e: any) {
@@ -139,11 +144,11 @@ function SimuladorMobile() {
           onChange={setActivityId}
         />
         <Select
-          label="Projeto"
-          placeholder="Todos os projetos"
-          options={[{ label: 'Todos os projetos', value: '' }, ...projects.map((p) => ({ label: p.name, value: p.id }))]}
-          value={projectId}
-          onChange={setProjectId}
+          label="Equipe"
+          placeholder="Todas as equipes"
+          options={[{ label: 'Todas as equipes', value: '' }, ...teams.map((t) => ({ label: t.name, value: t.id }))]}
+          value={teamId}
+          onChange={setTeamId}
         />
 
         {activityHasQty && (
