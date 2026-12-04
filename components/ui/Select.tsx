@@ -8,6 +8,9 @@ import {
   TextInput,
   StyleSheet,
   ViewStyle,
+  Pressable,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
@@ -69,12 +72,10 @@ export function Select({
       </TouchableOpacity>
       {error && <Text style={styles.errorText}>{error}</Text>}
 
-      <Modal visible={open} transparent animationType="fade">
-        <TouchableOpacity
-          style={styles.overlay}
-          activeOpacity={1}
-          onPress={() => setOpen(false)}
-        >
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          {/* fundo separado da gaveta: tocar na busca não fecha a janela */}
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>{label ?? 'Selecionar'}</Text>
@@ -122,7 +123,7 @@ export function Select({
               )}
             />
           </View>
-        </TouchableOpacity>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
