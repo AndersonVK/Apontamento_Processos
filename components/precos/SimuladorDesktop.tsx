@@ -6,10 +6,11 @@ import { useGoBack } from '../../lib/nav';
 import { usePricingSimulation } from '../../hooks/usePricingSimulation';
 import { usePricingTasks, useMonthTotals, useTeamsList } from '../../hooks/usePricingMonth';
 import { PrecosMenu } from './PrecosMenu';
+import { HoursParam } from './HoursParam';
 import { Select } from '../ui/Select';
 import { CheckRow } from '../ui/Sheet';
 import {
-  Basis, DEFAULT_PARAMS, SimParams, SimRecord, SimWarning, bandPrices, monthHours, monthlyEarning, roundToPriceStep, simulate,
+  Basis, DEFAULT_PARAMS, formatHM, SimParams, SimRecord, SimWarning, bandPrices, monthHours, monthlyEarning, roundToPriceStep, simulate,
 } from '../../lib/simulation';
 import { adjustPrice, formatMoney, formatPrice, parsePrice, priceToText } from '../../lib/pricing';
 import { sanitizeNumberInput } from '../../lib/numbers';
@@ -189,7 +190,7 @@ export function SimuladorDesktop() {
           <Pressable style={styles.paramsHead} onPress={() => setShowParams((v) => !v)}>
             <Ionicons name="options-outline" size={16} color={Colors.gray700} />
             <Text style={styles.paramsTitle}>Metas e filtros</Text>
-            <Text style={styles.paramsSummary}>R$ {formatMoney(params.targetMin, 0)} a {formatMoney(params.targetMax, 0)} · {params.days} d × {params.hoursPerDay} h</Text>
+            <Text style={styles.paramsSummary}>R$ {formatMoney(params.targetMin, 0)} a {formatMoney(params.targetMax, 0)} · {params.days} d × {formatHM(params.hoursPerDay)} h</Text>
             <Ionicons name={showParams ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.gray400} />
           </Pressable>
           {showParams && (
@@ -198,8 +199,8 @@ export function SimuladorDesktop() {
                 <Param label="Ganho do mais lento (R$/mês)" value={String(params.targetMin)} onChange={(t) => numParam('targetMin', t)} />
                 <Param label="Ganho do mais rápido (R$/mês)" value={String(params.targetMax)} onChange={(t) => numParam('targetMax', t)} />
                 <Param label="Dias úteis por mês" value={String(params.days)} onChange={(t) => numParam('days', t)} />
-                <Param label="Horas por dia" value={String(params.hoursPerDay)} onChange={(t) => numParam('hoursPerDay', t)} />
-                <Param label="Ignorar lançamentos com menos de (h)" value={String(params.minRecordHours)} onChange={(t) => numParam('minRecordHours', t)} />
+                <HoursParam label="Horas por dia (h:mm)" value={params.hoursPerDay} onChange={(v) => setParam('hoursPerDay', v)} />
+                <HoursParam label="Ignorar lançamentos com menos de (h:mm)" value={params.minRecordHours} onChange={(v) => setParam('minRecordHours', v)} allowZero />
                 <Param label="Mínimo de dias por pessoa" value={String(params.minDays)} onChange={(t) => numParam('minDays', t)} />
               </View>
               <CheckRow label="Ignorar lançamentos com preço próprio" checked={params.ignoreExceptions} onPress={() => setParam('ignoreExceptions', !params.ignoreExceptions)} />
@@ -358,7 +359,7 @@ export function SimuladorDesktop() {
                   <Pressable style={styles.quickBtn} onPress={() => usePrice(prices.max)}><Text style={styles.quickText}>Máximo</Text></Pressable>
                 </View>
 
-                <Text style={styles.section}>Ganho por mês de cada pessoa ({params.days} dias × {params.hoursPerDay} h)</Text>
+                <Text style={styles.section}>Ganho por mês de cada pessoa ({params.days} dias × {formatHM(params.hoursPerDay)} h)</Text>
                 <View style={styles.table}>
                   {earnings.map(({ p, e }, idx) => (
                     <View key={p.employee_id} style={styles.row}>

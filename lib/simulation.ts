@@ -89,6 +89,20 @@ export interface SimResult {
   };
 }
 
+/** 8.5 -> "8:30" (horas e minutos normais). */
+export function formatHM(h: number): string {
+  const m = Math.round(h * 60);
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/** "8:30" -> 8.5. Só aceita h:mm (minutos 00 a 59); outra coisa devolve null. */
+export function parseHM(text: string): number | null {
+  const m = /^(\d{1,2}):([0-5]\d)$/.exec((text ?? '').trim());
+  if (!m) return null;
+  const h = Number(m[1]) + Number(m[2]) / 60;
+  return h <= 24 ? h : null;
+}
+
 export const monthHours = (p: SimParams) => p.days * p.hoursPerDay;
 
 const median = (xs: number[]): number | null => {
@@ -193,7 +207,7 @@ export function simulate(records: SimRecord[], basis: Basis, p: SimParams, proje
   if (short.length) {
     warnings.push({
       level: 'info',
-      title: `${short.length} lançamento(s) com menos de ${p.minRecordHours} h ficaram de fora`,
+      title: `${short.length} lançamento(s) com menos de ${formatHM(p.minRecordHours)} h ficaram de fora`,
       detail: 'Lançamentos muito curtos distorcem a produção por hora. Altere o mínimo de horas se quiser incluí-los.',
     });
   }
@@ -237,7 +251,7 @@ export function simulate(records: SimRecord[], basis: Basis, p: SimParams, proje
   const keptIds = new Set(people.map((x) => x.employee_id));
   const rowReasons = records.map((r) => {
     if (r.basis !== basis) return basis === 'quantidade' ? 'Sem quantidade (por hora)' : 'Por quantidade';
-    if (!(r.hours >= p.minRecordHours)) return `Menos de ${p.minRecordHours} h`;
+    if (!(r.hours >= p.minRecordHours)) return `Menos de ${formatHM(p.minRecordHours)} h`;
     if (p.ignoreExceptions && r.is_exception) return 'Preço próprio';
     if (basis === 'quantidade' && r.qty === null) return 'Sem quantidade';
     if (!keptIds.has(r.employee_id)) return `Menos de ${p.minDays} dias`;
