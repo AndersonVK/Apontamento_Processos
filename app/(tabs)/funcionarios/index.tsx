@@ -56,7 +56,7 @@ export default function FuncionariosScreen() {
     { label: `Ativos (${employees.filter((e) => e.active).length})`, value: 'active' },
     { label: `Inativos (${employees.filter((e) => !e.active).length})`, value: 'inactive' },
     ...teams.map((t) => ({
-      label: `Equipe: ${t.name} (${employees.filter((e) => e.team_id === t.id).length})`,
+      label: `Equipe: ${t.name} (${employees.filter((e) => e.active && e.team_id === t.id).length})`,
       value: `team:${t.id}`,
     })),
   ];
