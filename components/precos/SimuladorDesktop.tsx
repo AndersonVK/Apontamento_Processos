@@ -155,6 +155,35 @@ export function SimuladorDesktop() {
     }
   }
 
+  // ordenação da tabela do centro: 1º clique A-Z (crescente), 2º Z-A (decrescente)
+  const [sort, setSort] = useState<{ k: SortKey; dir: 'asc' | 'desc' } | null>(null);
+  const onSort = (k: SortKey) => setSort((cur) => (cur && cur.k === k ? { k, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { k, dir: 'asc' }));
+  const sortedRows = useMemo(() => {
+    const list = (employeeId ? emp.records : sim.records).map((r, i) => ({ r, i, reason: employeeId ? null : result.rowReasons[i] ?? null }));
+    if (!sort) return list;
+    const val = (r: SimRecord): string | number | null => {
+      switch (sort.k) {
+        case 'data': return r.work_date;
+        case 'nome': return (employeeId ? r.activity_name : r.name) ?? '';
+        case 'projeto': return r.project_name ?? '';
+        case 'horas': return r.hours;
+        case 'qtd': return r.basis === 'quantidade' ? r.qty : null;
+        case 'base': return r.basis;
+        case 'preco': return r.price;
+        case 'total': return r.price === null ? null : r.price * (r.basis === 'quantidade' ? r.qty ?? 0 : r.hours);
+      }
+    };
+    const dir = sort.dir === 'asc' ? 1 : -1;
+    return list.slice().sort((x, y) => {
+      const a = val(x.r), b = val(y.r);
+      if (a === null && b === null) return x.i - y.i;
+      if (a === null) return 1; // vazios sempre no fim
+      if (b === null) return -1;
+      const c = typeof a === 'string' || typeof b === 'string' ? String(a).localeCompare(String(b), 'pt-BR', { numeric: true, sensitivity: 'base' }) : (a as number) - (b as number);
+      return c * dir || x.i - y.i;
+    });
+  }, [employeeId, emp.records, sim.records, result.rowReasons, sort]);
+
   const filteredTasks = tasks.filter((t) => t.activity_name.toLowerCase().includes(taskFilter.trim().toLowerCase()));
   const monthLabel = (() => { const d = parseLocalDate(month); return `${monthName(d.getMonth())} de ${d.getFullYear()}`; })();
   const monthTotal = totals.reduce((a, t) => a + t.total, 0);
@@ -308,25 +337,25 @@ export function SimuladorDesktop() {
           <ScrollView horizontal contentContainerStyle={{ minWidth: 620 }} style={{ flex: 1 }}>
             <View style={{ flex: 1, minWidth: 620 }}>
               <View style={[styles.tr, styles.th]}>
-                <Text style={[styles.thText, { width: 52 }]}>Data</Text>
-                <Text style={[styles.thText, { flex: 1, minWidth: 118 }]}>{employeeId ? 'Tarefa' : 'Funcionário'}</Text>
-                <Text style={[styles.thText, { width: 70 }]}>Projeto</Text>
-                <Text style={[styles.thText, { width: 52, textAlign: 'right' }]}>Horas</Text>
-                <Text style={[styles.thText, { width: 74, textAlign: 'right' }]}>{employeeId ? 'Qtd' : unit ?? 'Qtd'}</Text>
-                <Text style={[styles.thText, { width: 40 }]}>Base</Text>
-                <Text style={[styles.thText, { width: 74, textAlign: 'right' }]}>Preço</Text>
-                <Text style={[styles.thText, { width: 80, textAlign: 'right' }]}>Total</Text>
+                <SortTh label="Data" k="data" w={52} sort={sort} onSort={onSort} />
+                <SortTh label={employeeId ? 'Tarefa' : 'Funcionário'} k="nome" flex sort={sort} onSort={onSort} />
+                <SortTh label="Projeto" k="projeto" w={70} sort={sort} onSort={onSort} />
+                <SortTh label="Horas" k="horas" w={52} right sort={sort} onSort={onSort} />
+                <SortTh label={employeeId ? 'Qtd' : unit ?? 'Qtd'} k="qtd" w={74} right sort={sort} onSort={onSort} />
+                <SortTh label="Base" k="base" w={40} sort={sort} onSort={onSort} />
+                <SortTh label="Preço" k="preco" w={74} right sort={sort} onSort={onSort} />
+                <SortTh label="Total" k="total" w={80} right sort={sort} onSort={onSort} />
                 <View style={{ width: 22 }} />
               </View>
               <ScrollView style={{ flex: 1 }}>
                 {(employeeId ? emp.loading : activityId && sim.loading) && <ActivityIndicator style={{ margin: 20 }} color={Colors.primary} />}
-                {employeeId
-                  ? emp.records.map((r, i) => (
-                      <RecordRow key={r.id ?? i} r={r} reason={null} label={r.activity_name} sub={r.unit ?? undefined} qtyFieldId={r.qty_field_id ?? null} onChanged={afterChange} />
-                    ))
-                  : sim.records.map((r, i) => (
-                      <RecordRow key={r.id ?? i} r={r} reason={result.rowReasons[i]} qtyFieldId={sim.qtyFieldId} onChanged={afterChange} />
-                    ))}
+                {sortedRows.map(({ r, reason, i }) =>
+                  employeeId ? (
+                    <RecordRow key={r.id ?? i} r={r} reason={null} label={r.activity_name} sub={r.unit ?? undefined} qtyFieldId={r.qty_field_id ?? null} onChanged={afterChange} />
+                  ) : (
+                    <RecordRow key={r.id ?? i} r={r} reason={reason} qtyFieldId={sim.qtyFieldId} onChanged={afterChange} />
+                  )
+                )}
                 {employeeId && !emp.loading && emp.records.length === 0 && <Text style={styles.emptySmall}>Sem lançamentos deste funcionário neste mês.</Text>}
                 {!employeeId && activityId && !sim.loading && sim.records.length === 0 && <Text style={styles.emptySmall}>Sem lançamentos desta tarefa neste mês.</Text>}
               </ScrollView>
@@ -433,6 +462,26 @@ export function SimuladorDesktop() {
         </View>
       </View>
     </View>
+  );
+}
+
+type SortKey = 'data' | 'nome' | 'projeto' | 'horas' | 'qtd' | 'base' | 'preco' | 'total';
+
+/** Cabeçalho clicável: 1º clique A-Z, 2º Z-A. */
+function SortTh({ label, k, w, flex, right, sort, onSort }: {
+  label: string; k: SortKey; w?: number; flex?: boolean; right?: boolean;
+  sort: { k: SortKey; dir: 'asc' | 'desc' } | null; onSort: (k: SortKey) => void;
+}) {
+  const on = sort?.k === k;
+  return (
+    <Pressable
+      onPress={() => onSort(k)}
+      accessibilityLabel={`Ordenar por ${label}`}
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, justifyContent: right ? 'flex-end' : 'flex-start' }, flex ? { flex: 1, minWidth: 118 } : { width: w }]}
+    >
+      <Text style={[styles.thText, on && { color: Colors.primaryDark }]} numberOfLines={1}>{label}</Text>
+      {on ? <Ionicons name={sort?.dir === 'asc' ? 'arrow-up' : 'arrow-down'} size={11} color={Colors.primaryDark} /> : null}
+    </Pressable>
   );
 }
 
