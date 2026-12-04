@@ -38,7 +38,8 @@ export const DEFAULT_PARAMS: SimParams = {
   hoursPerDay: 8,
   minRecordHours: 1,
   minDays: 2,
-  ignoreExceptions: true,
+  // o preço não muda a produção por hora; só ignore se a exceção for um caso fora do padrão
+  ignoreExceptions: false,
 };
 
 export interface SimPerson {
@@ -242,6 +243,14 @@ export function simulate(records: SimRecord[], basis: Basis, p: SimParams, proje
     if (!keptIds.has(r.employee_id)) return `Menos de ${p.minDays} dias`;
     return null;
   });
+
+  if (people.length === 0 && mine.length + otherBasis.length > 0) {
+    const cnt = new Map<string, number>();
+    for (const r of rowReasons) if (r) cnt.set(r, (cnt.get(r) ?? 0) + 1);
+    const why = [...cnt.entries()].map(([k, n]) => `${n} × ${k.toLowerCase()}`).join('; ');
+    const w = warnings.find((x) => x.title === 'Sem dados suficientes');
+    if (w) w.detail = `Todos os ${rowReasons.length} lançamentos ficaram fora da conta: ${why || 'sem horas válidas'}. Ajuste os filtros em "Metas e filtros" (por exemplo, desmarque "Ignorar preço próprio") ou troque a base.`;
+  }
 
   return {
     basis,

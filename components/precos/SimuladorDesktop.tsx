@@ -313,7 +313,7 @@ export function SimuladorDesktop() {
             </Pressable>
 
             {!activityId || result.people.length === 0 ? (
-              <Text style={styles.empty}>{activityId ? 'Sem dados válidos para simular.' : 'Escolha uma tarefa para simular.'}</Text>
+              <Text style={styles.empty}>{activityId ? 'Sem dados válidos para simular. O motivo está em "O que pode distorcer esta conta" (coluna da esquerda).' : 'Escolha uma tarefa para simular.'}</Text>
             ) : (
               <>
                 <Text style={styles.section}>Faixa de preço (por {unitLabel})</Text>
