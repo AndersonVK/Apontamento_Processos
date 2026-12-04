@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
+import { SimRecord } from '../lib/simulation';
 
 export interface MonthTask {
   activity_id: string;
@@ -64,4 +65,27 @@ export function useTeamsList() {
     supabase.from('teams').select('id, name').order('name').then(({ data }) => setTeams((data as any[]) ?? []));
   }, []);
   return teams;
+}
+
+/** Todos os lançamentos de um funcionário no período (todas as tarefas). */
+export function useEmployeeRecords(employeeId: string, from: string, to: string) {
+  const [records, setRecords] = useState<SimRecord[]>([]);
+  const [name, setName] = useState('');
+  const [loading, setLoading] = useState(false);
+  const load = useCallback(async (silent?: boolean) => {
+    if (!employeeId) { setRecords([]); setName(''); return; }
+    if (!silent) setLoading(true);
+    const { data } = await supabase.rpc('pricing_employee_records', { p_employee: employeeId, p_from: from, p_to: to });
+    const d = data as any;
+    setName(d?.name ?? '');
+    setRecords(((d?.records ?? []) as any[]).map((r) => ({
+      ...r,
+      hours: Number(r.hours),
+      qty: r.qty === null || r.qty === undefined ? null : Number(r.qty),
+      price: r.price === null || r.price === undefined ? null : Number(r.price),
+    })) as SimRecord[]);
+    setLoading(false);
+  }, [employeeId, from, to]);
+  useEffect(() => { load(); }, [load]);
+  return { records, name, loading, reload: load };
 }

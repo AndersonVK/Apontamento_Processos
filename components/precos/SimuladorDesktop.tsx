@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { useGoBack } from '../../lib/nav';
 import { usePricingSimulation } from '../../hooks/usePricingSimulation';
 import { useProjects } from '../../hooks/useProjects';
-import { usePricingTasks, useMonthTotals, useTeamsList } from '../../hooks/usePricingMonth';
+import { usePricingTasks, useMonthTotals, useTeamsList, useEmployeeRecords } from '../../hooks/usePricingMonth';
 import { PrecosMenu } from './PrecosMenu';
 import { HoursParam } from './HoursParam';
 import { Select } from '../ui/Select';
@@ -54,6 +54,7 @@ export function SimuladorDesktop() {
   const to = monthEnd(month);
   const [teamId, setTeamId] = useState('');
   const [projectId, setProjectId] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
   const [activityId, setActivityId] = useState('');
   const [basisSel, setBasisSel] = useState<Basis | null>(null);
   const [params, setParams] = useState<SimParams>(DEFAULT_PARAMS);
@@ -67,6 +68,7 @@ export function SimuladorDesktop() {
   const { tasks, loading: loadingTasks, reload: reloadTasks } = usePricingTasks(from, to, teamId, projectId);
   const sim = usePricingSimulation(activityId, teamId, from, to, projectId);
   const { totals, deltas, reload: reloadTotals } = useMonthTotals(from, to, teamId, projectId);
+  const emp = useEmployeeRecords(employeeId, from, to);
 
   const defaultBasis: Basis = sim.hasQty ? 'quantidade' : 'hora';
   const basis: Basis = basisSel ?? defaultBasis;
@@ -107,9 +109,9 @@ export function SimuladorDesktop() {
   /** Depois de qualquer alteração real: recarrega tabela, lista de tarefas e totais, e mostra os totais. */
   const afterChange = useCallback(async () => {
     if (activityId) setTouched((s) => new Set(s).add(activityId));
-    await Promise.all([sim.reload(true), reloadTasks(), reloadTotals()]);
+    await Promise.all([sim.reload(true), reloadTasks(), reloadTotals(), employeeId ? emp.reload(true) : Promise.resolve()]);
     setPanelOpen(true);
-  }, [activityId, sim.reload, reloadTasks, reloadTotals]);
+  }, [activityId, employeeId, sim.reload, reloadTasks, reloadTotals, emp.reload]);
 
   async function applyAll() {
     if (!activityId || price === null) return;
@@ -227,7 +229,7 @@ export function SimuladorDesktop() {
                 const on = t.activity_id === activityId;
                 const cover = t.records ? Math.round((t.priced / t.records) * 100) : 0;
                 return (
-                  <Pressable key={t.activity_id} style={[styles.task, on && styles.taskOn]} onPress={() => setActivityId(t.activity_id)}>
+                  <Pressable key={t.activity_id} style={[styles.task, on && styles.taskOn]} onPress={() => { setEmployeeId(''); setActivityId(t.activity_id); }}>
                     <View style={{ flex: 1 }}>
                       <View style={styles.taskTop}>
                         <Text style={[styles.taskName, on && { color: Colors.primaryDark }]} numberOfLines={1}>{t.activity_name}</Text>
@@ -271,12 +273,28 @@ export function SimuladorDesktop() {
         <View style={styles.center}>
           <View style={styles.centerHead}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.centerTitle}>{activity ? activity.activity_name : 'Lançamentos do mês'}</Text>
-              <Text style={styles.centerSub}>
-                {activityId ? `${sim.records.length} lançamento(s) em ${monthLabel}. Altere a quantidade ou o preço: salva ao sair da célula.` : 'Escolha uma tarefa na lista da esquerda.'}
-              </Text>
+              {employeeId ? (
+                <>
+                  <Text style={styles.centerTitle}>{emp.name || 'Funcionário'} · todas as tarefas</Text>
+                  <Text style={styles.centerSub}>
+                    {emp.records.length} lançamento(s) em {monthLabel} · total R$ {formatMoney(emp.records.reduce((a, r) => a + (r.price === null ? 0 : r.price * (r.basis === 'quantidade' ? r.qty ?? 0 : r.hours)), 0), 2)} · {fmtHours(emp.records.reduce((a, r) => a + r.hours, 0))} h. Altere a quantidade ou o preço: salva ao sair da célula.
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.centerTitle}>{activity ? activity.activity_name : 'Lançamentos do mês'}</Text>
+                  <Text style={styles.centerSub}>
+                    {activityId ? `${sim.records.length} lançamento(s) em ${monthLabel}. Altere a quantidade ou o preço: salva ao sair da célula.` : 'Escolha uma tarefa na lista da esquerda ou um funcionário nos totais.'}
+                  </Text>
+                </>
+              )}
             </View>
-            {sim.hasQty && activityId ? (
+            {employeeId ? (
+              <Pressable style={styles.backTasks} onPress={() => setEmployeeId('')} accessibilityLabel="Voltar para a tarefa">
+                <Ionicons name="arrow-back" size={14} color={Colors.primaryDark} />
+                <Text style={styles.backTasksText}>Voltar à tarefa</Text>
+              </Pressable>
+            ) : sim.hasQty && activityId ? (
               <View style={styles.seg}>
                 {(['quantidade', 'hora'] as Basis[]).map((b) => (
                   <Pressable key={b} style={[styles.segBtn, basis === b && styles.segOn]} onPress={() => setBasisSel(b)}>
@@ -291,27 +309,26 @@ export function SimuladorDesktop() {
             <View style={{ flex: 1, minWidth: 620 }}>
               <View style={[styles.tr, styles.th]}>
                 <Text style={[styles.thText, { width: 52 }]}>Data</Text>
-                <Text style={[styles.thText, { flex: 1, minWidth: 118 }]}>Funcionário</Text>
+                <Text style={[styles.thText, { flex: 1, minWidth: 118 }]}>{employeeId ? 'Tarefa' : 'Funcionário'}</Text>
                 <Text style={[styles.thText, { width: 70 }]}>Projeto</Text>
                 <Text style={[styles.thText, { width: 52, textAlign: 'right' }]}>Horas</Text>
-                <Text style={[styles.thText, { width: 74, textAlign: 'right' }]}>{unit ?? 'Qtd'}</Text>
+                <Text style={[styles.thText, { width: 74, textAlign: 'right' }]}>{employeeId ? 'Qtd' : unit ?? 'Qtd'}</Text>
                 <Text style={[styles.thText, { width: 40 }]}>Base</Text>
                 <Text style={[styles.thText, { width: 74, textAlign: 'right' }]}>Preço</Text>
                 <Text style={[styles.thText, { width: 80, textAlign: 'right' }]}>Total</Text>
                 <View style={{ width: 22 }} />
               </View>
               <ScrollView style={{ flex: 1 }}>
-                {activityId && sim.loading && <ActivityIndicator style={{ margin: 20 }} color={Colors.primary} />}
-                {sim.records.map((r, i) => (
-                  <RecordRow
-                    key={r.id ?? i}
-                    r={r}
-                    reason={result.rowReasons[i]}
-                    qtyFieldId={sim.qtyFieldId}
-                    onChanged={afterChange}
-                  />
-                ))}
-                {activityId && !sim.loading && sim.records.length === 0 && <Text style={styles.emptySmall}>Sem lançamentos desta tarefa neste mês.</Text>}
+                {(employeeId ? emp.loading : activityId && sim.loading) && <ActivityIndicator style={{ margin: 20 }} color={Colors.primary} />}
+                {employeeId
+                  ? emp.records.map((r, i) => (
+                      <RecordRow key={r.id ?? i} r={r} reason={null} label={r.activity_name} sub={r.unit ?? undefined} qtyFieldId={r.qty_field_id ?? null} onChanged={afterChange} />
+                    ))
+                  : sim.records.map((r, i) => (
+                      <RecordRow key={r.id ?? i} r={r} reason={result.rowReasons[i]} qtyFieldId={sim.qtyFieldId} onChanged={afterChange} />
+                    ))}
+                {employeeId && !emp.loading && emp.records.length === 0 && <Text style={styles.emptySmall}>Sem lançamentos deste funcionário neste mês.</Text>}
+                {!employeeId && activityId && !sim.loading && sim.records.length === 0 && <Text style={styles.emptySmall}>Sem lançamentos desta tarefa neste mês.</Text>}
               </ScrollView>
             </View>
           </ScrollView>
@@ -408,6 +425,8 @@ export function SimuladorDesktop() {
             onClose={() => setPanelOpen(false)}
             totals={totals}
             deltas={deltas}
+            selectedId={employeeId}
+            onSelect={(id) => setEmployeeId((cur) => (cur === id ? '' : id))}
             monthLabel={monthLabel}
             teamName={[teamId ? teams.find((t) => t.id === teamId)?.name : '', projectId ? projects.find((x) => x.id === projectId)?.name : ''].filter(Boolean).join(' · ') || undefined}
           />
@@ -418,7 +437,7 @@ export function SimuladorDesktop() {
 }
 
 /** Uma linha da tabela real: salva ao sair da célula. */
-function RecordRow({ r, reason, qtyFieldId, onChanged }: { r: SimRecord; reason: string | null; qtyFieldId: string | null; onChanged: () => Promise<void> | void }) {
+function RecordRow({ r, reason, qtyFieldId, onChanged, label, sub }: { r: SimRecord; reason: string | null; qtyFieldId: string | null; onChanged: () => Promise<void> | void; label?: string; sub?: string }) {
   const [qty, setQty] = useState(r.qty === null ? '' : String(r.qty).replace('.', ','));
   const [price, setPrice] = useState(r.price === null ? '' : priceToText(r.price));
   const [status, setStatus] = useState<'idle' | 'saving' | 'ok' | 'err'>('idle');
@@ -459,7 +478,8 @@ function RecordRow({ r, reason, qtyFieldId, onChanged }: { r: SimRecord; reason:
     <View style={[styles.tr, reason ? { opacity: 0.6 } : null, status === 'err' && { backgroundColor: Colors.dangerLight }]}>
       <Text style={[styles.td, { width: 52 }]}>{dayLabel(r.work_date)}</Text>
       <View style={{ flex: 1, minWidth: 118 }}>
-        <Text style={styles.td} numberOfLines={1}>{r.name}</Text>
+        <Text style={styles.td} numberOfLines={1}>{label ?? r.name}</Text>
+        {sub ? <Text style={styles.reason}>{sub}</Text> : null}
         {reason ? <Text style={styles.reason}>fora da conta: {reason}</Text> : null}
         {status === 'err' && msg ? <Text style={styles.rowErr}>{msg}</Text> : null}
       </View>
@@ -501,9 +521,9 @@ function RecordRow({ r, reason, qtyFieldId, onChanged }: { r: SimRecord; reason:
 }
 
 /** Janela que desliza da direita cobrindo quase toda a coluna: total real do mês de cada funcionário. */
-function TotalsPanel({ open, onClose, totals, deltas, monthLabel, teamName }: {
+function TotalsPanel({ open, onClose, totals, deltas, monthLabel, teamName, selectedId, onSelect }: {
   open: boolean; onClose: () => void; totals: { employee_id: string; name: string; total: number; hours: number; records: number; unpriced: number }[];
-  deltas: Record<string, number>; monthLabel: string; teamName?: string;
+  deltas: Record<string, number>; monthLabel: string; teamName?: string; selectedId: string; onSelect: (id: string) => void;
 }) {
   const [w, setW] = useState(380);
   const x = useRef(new Animated.Value(1)).current;
@@ -522,7 +542,7 @@ function TotalsPanel({ open, onClose, totals, deltas, monthLabel, teamName }: {
       <View style={styles.panelHead}>
         <View style={{ flex: 1 }}>
           <Text style={styles.panelTitle}>Total real do mês por funcionário</Text>
-          <Text style={styles.panelSub}>{monthLabel}{teamName ? ` · ${teamName}` : ''} · todas as tarefas</Text>
+          <Text style={styles.panelSub}>{monthLabel}{teamName ? ` · ${teamName}` : ''} · todas as tarefas · toque no nome para ver os lançamentos</Text>
         </View>
         <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fechar totais"><Ionicons name="close" size={22} color={Colors.gray600} /></Pressable>
       </View>
@@ -530,7 +550,7 @@ function TotalsPanel({ open, onClose, totals, deltas, monthLabel, teamName }: {
         {[...totals].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)).map((t, idx) => {
           const d = deltas[t.employee_id];
           return (
-            <View key={t.employee_id} style={[styles.prow, d !== undefined && { backgroundColor: d >= 0 ? '#ecfdf5' : Colors.dangerLight }]}>
+            <Pressable key={t.employee_id} onPress={() => onSelect(t.employee_id)} accessibilityLabel={`Ver lançamentos de ${t.name}`} style={[styles.prow, d !== undefined && { backgroundColor: d >= 0 ? '#ecfdf5' : Colors.dangerLight }, selectedId === t.employee_id && styles.prowOn]}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.name} numberOfLines={1}>{idx + 1}º  {t.name}</Text>
                 <Text style={styles.rowSub}>
@@ -542,7 +562,7 @@ function TotalsPanel({ open, onClose, totals, deltas, monthLabel, teamName }: {
                 <Text style={styles.earn}>R$ {formatMoney(t.total, 2)}</Text>
                 {d !== undefined && <Text style={{ fontSize: 11, fontWeight: '800', color: d >= 0 ? Colors.primaryDark : Colors.danger }}>{d >= 0 ? '▲ +' : '▼ -'}R$ {formatMoney(Math.abs(d), 2)}</Text>}
               </View>
-            </View>
+            </Pressable>
           );
         })}
         {totals.length === 0 && <Text style={styles.emptySmall}>Sem lançamentos neste mês.</Text>}
@@ -654,6 +674,9 @@ const styles = StyleSheet.create({
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderBottomWidth: 1, borderBottomColor: Colors.border },
   panelTitle: { fontSize: 14, fontWeight: '800', color: Colors.text },
   panelSub: { fontSize: 11, color: Colors.textSecondary, marginTop: 1 },
+  prowOn: { borderWidth: 2, borderColor: Colors.primary },
+  backTasks: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primaryLight, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
+  backTasksText: { fontSize: 12, fontWeight: '700', color: Colors.primaryDark },
   prow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 9, borderRadius: 8 },
   panelFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.gray50 },
   panelFootLabel: { flex: 1, fontSize: 12, fontWeight: '700', color: Colors.gray600 },

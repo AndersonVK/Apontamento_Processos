@@ -9,6 +9,11 @@ export interface SimRecord {
   start_time?: string;
   end_time?: string;
   qty_fv_id?: string | null;
+  activity_id?: string;
+  activity_name?: string;
+  unit?: string | null;
+  qty_field_id?: string | null;
+  team_name?: string | null;
   employee_id: string;
   name: string;
   work_date: string;
