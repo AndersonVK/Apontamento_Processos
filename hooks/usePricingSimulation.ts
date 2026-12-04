@@ -8,12 +8,13 @@ export function usePricingSimulation(activityId: string, projectId: string, from
   const [records, setRecords] = useState<SimRecord[]>([]);
   const [hasQty, setHasQty] = useState(false);
   const [unit, setUnit] = useState<string | null>(null);
+  const [qtyFieldId, setQtyFieldId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent?: boolean) => {
     if (!activityId || !from || !to) { setRecords([]); return; }
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError('');
     const net = await NetInfo.fetch();
     if (net.isConnected === false) {
@@ -29,6 +30,7 @@ export function usePricingSimulation(activityId: string, projectId: string, from
       const d = data as any;
       setHasQty(!!d?.has_qty);
       setUnit(d?.unit ?? null);
+      setQtyFieldId(d?.qty_field_id ?? null);
       setRecords(((d?.records ?? []) as any[]).map((r) => ({
         ...r,
         hours: Number(r.hours),
@@ -43,5 +45,5 @@ export function usePricingSimulation(activityId: string, projectId: string, from
 
   useEffect(() => { load(); }, [load]);
 
-  return { records, hasQty, unit, loading, error, reload: load };
+  return { records, hasQty, unit, qtyFieldId, loading, error, reload: load };
 }

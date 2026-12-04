@@ -5,6 +5,10 @@
 export type Basis = 'quantidade' | 'hora';
 
 export interface SimRecord {
+  id?: string;
+  start_time?: string;
+  end_time?: string;
+  qty_fv_id?: string | null;
   employee_id: string;
   name: string;
   work_date: string;
@@ -68,6 +72,8 @@ export interface SimResult {
   people: SimPerson[];
   band: SimBand;
   warnings: SimWarning[];
+  /** por lançamento (mesma ordem da entrada): por que ficou fora da conta, ou null se entrou */
+  rowReasons: (string | null)[];
   counts: {
     total: number;
     used: number;
@@ -227,11 +233,22 @@ export function simulate(records: SimRecord[], basis: Basis, p: SimParams, proje
   }
   warnings.push({ level: 'info', title: 'A qualidade (A/B/C) não entra na conta', detail: 'A simulação olha só quantidade e horas.' });
 
+  const keptIds = new Set(people.map((x) => x.employee_id));
+  const rowReasons = records.map((r) => {
+    if (r.basis !== basis) return basis === 'quantidade' ? 'Sem quantidade (por hora)' : 'Por quantidade';
+    if (!(r.hours >= p.minRecordHours)) return `Menos de ${p.minRecordHours} h`;
+    if (p.ignoreExceptions && r.is_exception) return 'Preço próprio';
+    if (basis === 'quantidade' && r.qty === null) return 'Sem quantidade';
+    if (!keptIds.has(r.employee_id)) return `Menos de ${p.minDays} dias`;
+    return null;
+  });
+
   return {
     basis,
     people,
     band,
     warnings,
+    rowReasons,
     counts: {
       total: mine.length,
       used: usable.length,

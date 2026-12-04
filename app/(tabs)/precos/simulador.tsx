@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../../lib/supabase';
 import { useGoBack } from '../../../lib/nav';
@@ -7,6 +7,7 @@ import { useActivities } from '../../../hooks/useActivities';
 import { useProjects } from '../../../hooks/useProjects';
 import { usePricingSimulation } from '../../../hooks/usePricingSimulation';
 import { PrecosMenu } from '../../../components/precos/PrecosMenu';
+import { SimuladorDesktop } from '../../../components/precos/SimuladorDesktop';
 import { Select } from '../../../components/ui/Select';
 import { CheckRow } from '../../../components/ui/Sheet';
 import { CalendarSheet } from '../../../components/apontamento/CalendarSheet';
@@ -40,7 +41,13 @@ const WARN_COLOR: Record<SimWarning['level'], { bar: string; bg: string }> = {
   info: { bar: Colors.gray400, bg: Colors.gray50 },
 };
 
+/** Computador (tela larga): 3 faixas. Celular/tablet estreito: a versão em coluna única abaixo. */
 export default function SimuladorScreen() {
+  const { width } = useWindowDimensions();
+  return width >= 1100 ? <SimuladorDesktop /> : <SimuladorMobile />;
+}
+
+function SimuladorMobile() {
   const goBack = useGoBack();
   const today = localDateIso();
   const { activities } = useActivities();

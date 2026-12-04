@@ -104,3 +104,9 @@ de "recusado" (a primeira parte já foi salva).
 - Tela `Preços > Simulador` (menu sanduíche em Preços: Preços do dia, Referências, Simulador). Critério: o preço que leva o mais lento a R$ 2.100/mês e o mais rápido a R$ 3.500/mês (22 dias x 8 h), pela produção por hora na tarefa. Metas e filtros editáveis na tela.
 - Distorções sempre visíveis: poucas pessoas/dias, faixa invertida, produção 40% fora da mediana, lançamentos curtos, exceções de preço, outra base de pagamento, vários projetos, qualidade fora da conta.
 - Próximas telas de preço entram no mesmo menu.
+
+## Simulador de preço (versão desktop, tela >= 1100 px)
+- 3 faixas: esquerda (mês, projeto, metas, lista de tarefas do mês, distorções), centro (lançamentos reais editáveis: início, fim, quantidade e preço; salvam ao sair da célula), direita (faixa de preço, preço para testar, ganho por pessoa, "Aplicar a todas as linhas do mês" e "Usar como referência").
+- Painel deslizante "Total real do mês por funcionário" abre sozinho a cada alteração real, com a variação (▲▼) desde a última leitura.
+- Funções: `pricing_records`, `pricing_tasks`, `pricing_month_totals`, `set_record_price`, `apply_price_range` (migration 023).
+- Não edita: quantidade de lançamentos "por hora" (para trocar a base use a edição normal do lançamento).
