@@ -223,7 +223,7 @@ export function SimuladorDesktop() {
                         {touched.has(t.activity_id) && <Ionicons name="checkmark-circle" size={14} color={Colors.primary} />}
                       </View>
                       <Text style={styles.taskSub}>
-                        {t.records} lanç. · {t.people} pessoa(s) · {formatMoney(t.hours, 0)} h
+                        {t.records} lanç. · {t.people} pessoa(s) · {fmtHours(t.hours)} h
                         {t.hour_records ? ` · ${t.hour_records} por hora` : ''}
                       </Text>
                     </View>
@@ -365,7 +365,7 @@ export function SimuladorDesktop() {
                       <View style={{ flex: 1 }}>
                         <Text style={styles.name} numberOfLines={1}>{idx + 1}º  {p.name}{p.flag === 'fast' ? '  ▲' : p.flag === 'slow' ? '  ▼' : ''}</Text>
                         <Text style={styles.rowSub}>
-                          {basis === 'quantidade' ? `${formatMoney(p.rate ?? 0, 0)} ${unit ?? 'un.'}/h · ` : ''}{formatMoney(p.hours, 1)} h · {p.days} dia(s)
+                          {basis === 'quantidade' ? `${formatMoney(p.rate ?? 0, 0)} ${unit ?? 'un.'}/h · ` : ''}{fmtHours(p.hours)} h · {p.days} dia(s)
                         </Text>
                       </View>
                       <Text style={[styles.earn, { color: earnColor(e) }]}>{e === null ? '—' : `R$ ${formatMoney(e, 0)}`}</Text>
@@ -523,7 +523,7 @@ function TotalsPanel({ open, onClose, totals, deltas, monthLabel, teamName }: {
               <View style={{ flex: 1 }}>
                 <Text style={styles.name} numberOfLines={1}>{idx + 1}º  {t.name}</Text>
                 <Text style={styles.rowSub}>
-                  {formatMoney(t.hours, 0)} h · {t.records} lanç.
+                  {fmtHours(t.hours)} h · {t.records} lanç.
                   {t.unpriced ? <Text style={{ color: '#b45309', fontWeight: '700' }}>{`  · ${t.unpriced} sem preço`}</Text> : null}
                 </Text>
               </View>
