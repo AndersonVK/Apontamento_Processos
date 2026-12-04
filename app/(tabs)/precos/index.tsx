@@ -8,6 +8,7 @@ import { usePricingDay, usePricingPending } from '../../../hooks/usePricing';
 import { DateBar } from '../../../components/apontamento/DateBar';
 import { CalendarSheet } from '../../../components/apontamento/CalendarSheet';
 import { GroupCard } from '../../../components/precos/GroupCard';
+import { PrecosMenu } from '../../../components/precos/PrecosMenu';
 import { PersonPriceSheet } from '../../../components/precos/PersonPriceSheet';
 import {
   PricingGroup, PricingPerson, groupKey, groupState, groupStats, parsePrice, personPrice,
@@ -121,10 +122,7 @@ export default function PrecosScreen() {
             {groups.length === 0 ? 'Nenhum apontamento neste dia' : `${confirmed} de ${groups.length} confirmados · custo R$ ${formatMoney(totalCost, 0)}`}
           </Text>
         </View>
-        <Pressable style={styles.refBtn} onPress={() => router.push('/precos/referencias')} accessibilityLabel="Preços de referência">
-          <Ionicons name="pricetag-outline" size={16} color={Colors.primaryDark} />
-          <Text style={styles.refBtnText}>Referências</Text>
-        </Pressable>
+        <PrecosMenu current="dia" />
       </View>
 
       <DateBar date={date} onChange={setDate} onOpenCalendar={() => setCalendarOpen(true)} />

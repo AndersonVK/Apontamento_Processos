@@ -99,3 +99,8 @@ de "recusado" (a primeira parte já foi salva).
 - Lançamento com atividade que tem "Quantidade" pode ser marcado "Sem quantidade: pagar por hora" (`apontamentos.no_quantity`).
 - O preço do dia é por (data + atividade + projeto + base). Preço de referência só vale para a base normal da atividade.
 - Falta (próximo passo combinado): lista de pendências de quantidade para o gerente completar depois, e coluna "base de pagamento" nos relatórios (view `report_apontamentos`).
+
+## Simulador de preço
+- Tela `Preços > Simulador` (menu sanduíche em Preços: Preços do dia, Referências, Simulador). Critério: o preço que leva o mais lento a R$ 2.100/mês e o mais rápido a R$ 3.500/mês (22 dias x 8 h), pela produção por hora na tarefa. Metas e filtros editáveis na tela.
+- Distorções sempre visíveis: poucas pessoas/dias, faixa invertida, produção 40% fora da mediana, lançamentos curtos, exceções de preço, outra base de pagamento, vários projetos, qualidade fora da conta.
+- Próximas telas de preço entram no mesmo menu.

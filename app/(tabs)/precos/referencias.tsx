@@ -7,6 +7,7 @@ import { supabase } from '../../../lib/supabase';
 import { useActivities } from '../../../hooks/useActivities';
 import { useProjects } from '../../../hooks/useProjects';
 import { Sheet } from '../../../components/ui/Sheet';
+import { PrecosMenu } from '../../../components/precos/PrecosMenu';
 import { Select } from '../../../components/ui/Select';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
@@ -100,6 +101,7 @@ export default function ReferenciasScreen() {
           <Text style={styles.title}>Preços de referência</Text>
           <Text style={styles.subtitle}>Ponto de partida de cada tarefa. O preço do dia é sempre confirmado por você.</Text>
         </View>
+        <PrecosMenu current="referencias" />
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
