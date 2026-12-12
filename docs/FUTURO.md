@@ -114,3 +114,7 @@ de "recusado" (a primeira parte já foi salva).
 ## Simulador: alterar tudo que está visível (anotado para depois)
 - Hoje "Aplicar a todas as linhas do mês" pula lançamentos com preço próprio (exceção) quando nenhuma equipe está escolhida, e só atua na base de pagamento selecionada (quantidade ou hora).
 - Quero poder alterar **tudo que está visível** na tela do meio: incluir as exceções e, se for o caso, as duas bases. Ideias: opção "incluir lançamentos com preço próprio" no botão, aplicar exatamente às linhas filtradas/visíveis, e normalizar as exceções antigas (preço do dia desatualizado).
+
+## Preço por qualidade (A/B/C) — pendente
+- Hoje a qualidade (A/B/C) não muda o preço. Em 12/2026 foi aplicado à mão -20% nos 42 lançamentos com qualidade B de novembro (viraram preço próprio/exceção).
+- Criar algo para diferenciar o preço de acordo com a qualidade: por exemplo coeficiente por qualidade (A 100%, B 80%, C a definir), por tarefa ou global, aplicado automaticamente a lançamentos novos e quando a qualidade for alterada; mostrar no simulador e na aba Preços; relatórios com o preço base e o efetivo.
