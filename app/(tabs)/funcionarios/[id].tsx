@@ -68,6 +68,7 @@ export default function EditFuncionarioScreen() {
   const [startDate, setStartDate] = useState('');
   const [pending, setPending] = useState<null | { kind: 'start' } | { kind: 'team'; team: string } | { kind: 'status'; active: boolean }>(null);
   const [notice, setNotice] = useState('');
+  const [editEvent, setEditEvent] = useState<null | { historyId: string; which: 'from' | 'to'; date: string; kind: 'deactivate' | 'reactivate' | 'transfer'; min?: string; max?: string; note?: string }>(null);
   const { profile } = useAuth();
   const canEditStart = profile?.role === 'director' || profile?.role === 'manager';
 
@@ -203,6 +204,44 @@ export default function EditFuncionarioScreen() {
       return;
     }
     setPending({ kind: 'status', active });
+  }
+
+  // ---- Linha do tempo: períodos em ordem e os eventos entre eles (cada evento é um limite editável) ----
+  type Period = { id: string; from: string | null; to: string | null; team: string };
+  const periods: Period[] = history
+    .map((h) => ({ id: h.id, ...parseDateRange(String(h.during)), team: h.team?.name ?? 'Equipe' }))
+    .sort((a, b) => (a.from ?? '').localeCompare(b.from ?? ''));
+  type TLItem =
+    | { type: 'period'; p: Period }
+    | { type: 'event'; kind: 'deactivate' | 'reactivate' | 'transfer'; label: string; date: string; historyId: string; which: 'from' | 'to'; min?: string; max?: string; note?: string };
+  const timeline: TLItem[] = [];
+  periods.forEach((per, i) => {
+    timeline.push({ type: 'period', p: per });
+    const next = periods[i + 1];
+    if (per.to && next && next.from === per.to) {
+      timeline.push({
+        type: 'event', kind: 'transfer', label: `Troca de equipe: ${per.team} → ${next.team}`, date: per.to, historyId: next.id, which: 'from',
+        min: per.from ? addDaysIso(per.from, 1) : undefined, max: next.to ? addDaysIso(next.to, -1) : today, note: 'depois do início do período anterior',
+      });
+    } else if (per.to) {
+      timeline.push({
+        type: 'event', kind: 'deactivate', label: 'Desativado', date: per.to, historyId: per.id, which: 'to',
+        min: per.from ? addDaysIso(per.from, 1) : undefined, max: next?.from ?? today, note: 'depois do início do período',
+      });
+      if (next?.from) {
+        timeline.push({
+          type: 'event', kind: 'reactivate', label: 'Reativado', date: next.from, historyId: next.id, which: 'from',
+          min: per.to, max: next.to ? addDaysIso(next.to, -1) : today, note: 'dia em que foi desativado',
+        });
+      }
+    }
+  });
+
+  async function confirmEvent(iso: string) {
+    if (!editEvent) return;
+    await rpc('edit_history_boundary', { p_history: editEvent.historyId, p_which: editEvent.which, p_date: iso });
+    const what = editEvent.kind === 'deactivate' ? 'desativação' : editEvent.kind === 'reactivate' ? 'reativação' : 'troca de equipe';
+    await afterChange(`Data da ${what} corrigida para ${formatDateBr(iso)}.`);
   }
 
   // ---- Salvar do formulário: só nome, matrícula, CPF, participação e jornada ----
@@ -352,18 +391,35 @@ export default function EditFuncionarioScreen() {
           <Button title="Reativar funcionário" onPress={() => askStatus(true)} variant="secondary" fullWidth />
         )}
 
-        <Card style={{ gap: 6 }}>
+        <Card style={{ gap: 8 }}>
           <Text style={styles.histTitle}>Histórico de equipes</Text>
           {!historyLoaded ? (
             <Text style={styles.histRow}>Carregando…</Text>
-          ) : history.length === 0 ? (
+          ) : timeline.length === 0 ? (
             <Text style={styles.histRow}>Nunca esteve em uma equipe.</Text>
           ) : (
-            history.map((h) => (
-              <Text key={h.id} style={styles.histRow}>
-                <Text style={styles.histTeam}>{h.team?.name ?? 'Equipe'}</Text> · {describeRange(h.during)}
-              </Text>
-            ))
+            timeline.map((it, i) =>
+              it.type === 'period' ? (
+                <Text key={`p${it.p.id}`} style={styles.histRow}>
+                  <Text style={styles.histTeam}>{it.p.team}</Text> · {describeRange(`[${it.p.from ?? ''},${it.p.to ?? ''})`)}
+                </Text>
+              ) : (
+                <View key={`e${i}`} style={styles.eventRow}>
+                  <Text style={styles.eventText}>
+                    {it.kind === 'deactivate' ? '⏸' : it.kind === 'reactivate' ? '▶' : '⇄'} {it.label} em {formatDateBr(it.date)}
+                  </Text>
+                  {canEditStart ? (
+                    <Pressable
+                      style={styles.eventBtn}
+                      onPress={() => setEditEvent({ historyId: it.historyId, which: it.which, date: it.date, kind: it.kind, min: it.min, max: it.max, note: it.note })}
+                      accessibilityLabel={`Corrigir ${it.label}`}
+                    >
+                      <Text style={styles.eventBtnText}>Corrigir data</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              )
+            )
           )}
         </Card>
       </ScrollView>
@@ -400,6 +456,20 @@ export default function EditFuncionarioScreen() {
         onClose={() => setPending(null)}
         onConfirm={confirmStatus}
       />
+      <DateActionSheet
+        visible={!!editEvent}
+        title={editEvent?.kind === 'deactivate' ? 'Corrigir a data da desativação' : editEvent?.kind === 'reactivate' ? 'Corrigir a data da reativação' : 'Corrigir a data da troca de equipe'}
+        description={editEvent?.kind === 'transfer'
+          ? 'Move a troca nos dois lados: o fim da equipe anterior e o começo da nova. Os dias entre a data antiga e a nova passam para a outra equipe. Ao confirmar, já fica salvo.'
+          : 'Corrige só esta data no histórico. Dias já fechados não podem ser alterados, e não pode sobrar dia sem equipe com lançamentos. Ao confirmar, já fica salvo.'}
+        confirmLabel="Salvar data corrigida"
+        initial={editEvent?.date}
+        minDate={editEvent?.min}
+        minNote={editEvent?.note}
+        maxDate={editEvent?.max}
+        onClose={() => setEditEvent(null)}
+        onConfirm={confirmEvent}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -418,6 +488,10 @@ const styles = StyleSheet.create({
   editBtnText: { fontSize: 13, fontWeight: '700', color: Colors.primary },
   notice: { fontSize: 13, fontWeight: '600', color: Colors.primaryDark, backgroundColor: Colors.primaryLight, borderRadius: 10, padding: 10 },
   histTitle: { fontSize: 14, fontWeight: '700', color: Colors.text },
+  eventRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: Colors.border },
+  eventText: { flex: 1, fontSize: 13, color: Colors.text, fontWeight: '600' },
+  eventBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1.5, borderColor: Colors.primary },
+  eventBtnText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
   histRow: { fontSize: 13, color: Colors.textSecondary },
   histTeam: { fontWeight: '700', color: Colors.text },
 });
