@@ -78,6 +78,13 @@ export default function FuncionariosScreen() {
         a.name.localeCompare(b.name)
     );
 
+  // resumo da lista mostrada: ativos (com e sem apontamento) e inativos
+  const nActive = visible.filter((e) => e.active).length;
+  const nTracked = visible.filter((e) => e.active && !e.no_tracking).length;
+  const nUntracked = nActive - nTracked;
+  const nInactive = visible.length - nActive;
+  const countLine = `${visible.length} funcionário(s), ${nActive} ativos, ${nTracked} com apontamento, ${nUntracked} sem apontamento, ${nInactive} inativos`;
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -114,7 +121,7 @@ export default function FuncionariosScreen() {
         keyExtractor={(e) => e.id}
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={Colors.primary} />}
-        ListHeaderComponent={<Text style={styles.count}>{visible.length} funcionário(s)</Text>}
+        ListHeaderComponent={<Text style={styles.count}>{countLine}</Text>}
         renderItem={({ item }) => {
           const unassigned = isUnassigned(item);
           return (
