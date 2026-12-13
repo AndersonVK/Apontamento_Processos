@@ -8,10 +8,10 @@ import { ABSENCE_LABELS } from './AbsenceSheet';
 import { IDLE_LABELS } from './IdleSheet';
 import { Colors } from '../../constants/colors';
 
-const STATUS: Record<DayStatus, { label: string; bg: string; fg: string }> = {
-  none: { label: 'Sem apontamento', bg: Colors.gray100, fg: Colors.gray600 },
+const STATUS: Record<DayStatus, { label: string; bg: string; fg: string; icon?: keyof typeof Ionicons.glyphMap }> = {
+  none: { label: 'Sem apontamento', icon: 'ellipse-outline', bg: Colors.gray100, fg: Colors.gray600 },
   partial: { label: 'Parcial', bg: Colors.warningLight, fg: '#b45309' },
-  complete: { label: 'Completo', bg: Colors.primaryLight, fg: Colors.primaryDark },
+  complete: { label: 'Completo', icon: 'checkmark-circle', bg: Colors.primaryLight, fg: Colors.primaryDark },
   absent: { label: 'Falta', bg: Colors.dangerLight, fg: Colors.danger },
   no_work: { label: 'Sem trabalho', bg: Colors.gray100, fg: Colors.gray500 },
 };
@@ -76,8 +76,12 @@ export function RosterRowCard({
             <Text style={styles.borrowed}>Emprestado{row.employee.teamName ? ` de ${row.employee.teamName}` : ''}{row.loansIn.length ? ` · ${row.loansIn.map((l) => `${l.start}–${l.end}`).join(' e ')}` : ''}</Text>
           )}
         </View>
-        <View style={[styles.chip, { backgroundColor: st.bg }]}>
-          <Text style={[styles.chipText, { color: st.fg }]}>{st.label}</Text>
+        <View style={[styles.chip, { backgroundColor: st.bg }]} accessibilityLabel={st.label}>
+          {st.icon ? (
+            <Ionicons name={st.icon} size={18} color={st.fg} />
+          ) : (
+            <Text style={[styles.chipText, { color: st.fg }]}>{st.label}</Text>
+          )}
         </View>
         {!selectMode && (
           <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.gray300} />
