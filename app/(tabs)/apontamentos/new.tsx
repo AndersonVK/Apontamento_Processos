@@ -11,8 +11,7 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import NetInfo from '@react-native-community/netinfo';
 import { supabase } from '../../../lib/supabase';
-import { submitApontamento, buildMeta, lastActivityKey, lastProjectKey } from '../../../lib/apontamentoService';
-import { cacheGet } from '../../../lib/cache';
+import { submitApontamento, buildMeta } from '../../../lib/apontamentoService';
 import { toMin } from '../../../lib/coverage';
 import { finalizeFieldValues } from '../../../lib/numbers';
 import { localDateIso, shortTime, addDaysIso } from '../../../lib/date';
@@ -59,7 +58,7 @@ export default function NewApontamentoScreen() {
     project_id: params.project_id ?? '',
     work_date: params.work_date ?? todayIso(),
     start_time: params.start_time ?? '07:00',
-    end_time: params.end_time ?? '17:00',
+    end_time: params.end_time ?? '',
     notes: '',
     field_values: {},
   });
@@ -68,21 +67,6 @@ export default function NewApontamentoScreen() {
   const [saving, setSaving] = useState(false);
   const [addAnother, setAddAnother] = useState(false);
   const [noQty, setNoQty] = useState(false);
-
-  useEffect(() => {
-    if (form.activity_id || !profile) return;
-    cacheGet<string>(lastActivityKey(profile.id)).then((id) => {
-      if (id) setForm((f) => (f.activity_id ? f : { ...f, activity_id: id }));
-    });
-  }, [profile?.id]);
-
-  // projeto: reaproveita o último usado quando a tela abre sem projeto definido
-  useEffect(() => {
-    if (form.project_id || !profile) return;
-    cacheGet<string>(lastProjectKey(profile.id)).then((id) => {
-      if (id) setForm((f) => (f.project_id ? f : { ...f, project_id: id }));
-    });
-  }, [profile?.id]);
 
   // só vale o projeto se ainda existe e está ativo (pode ter sido desativado)
   useEffect(() => {

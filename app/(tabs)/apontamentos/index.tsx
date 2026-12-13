@@ -74,9 +74,7 @@ export default function ApontamentosScreen() {
         employee_id: row.employee.id,
         work_date: date,
         start_time: g ? fmtMin(g.start) : row.schedule.start,
-        end_time: g ? fmtMin(g.end) : row.schedule.end,
-        activity_id: row.lastActivityId ?? '',
-        project_id: row.lastProjectId ?? '',
+        // projeto, atividade e término ficam em branco de propósito: o líder escolhe, sem induzir ao erro
       },
     });
   }
