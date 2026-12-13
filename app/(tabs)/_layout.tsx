@@ -1,9 +1,10 @@
-import React from 'react';
-import { Tabs } from 'expo-router';
+import React, { useState } from 'react';
+import { Tabs, useRouter, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { Colors } from '../../constants/colors';
-import { Platform, View } from 'react-native';
+import { Platform, View, Text, Pressable, StyleSheet } from 'react-native';
+import { Sheet } from '../../components/ui/Sheet';
 import { UnassignedBanner } from '../../components/layout/UnassignedBanner';
 import { useEmployees } from '../../hooks/useEmployees';
 import { useActivities } from '../../hooks/useActivities';
@@ -14,6 +15,15 @@ export default function TabsLayout() {
   useEmployees(false);
   useActivities();
   const isManager = profile?.role === 'director' || profile?.role === 'manager';
+  const router = useRouter();
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuItems = [
+    ...(isManager ? [{ title: 'Relatórios', icon: 'bar-chart-outline', path: '/relatorios' }] : []),
+    ...(isManager ? [{ title: 'Preços', icon: 'cash-outline', path: '/precos' }] : []),
+    { title: 'Configurações', icon: 'settings-outline', path: '/configuracoes' },
+  ] as const;
+  const inMenuArea = menuItems.some((m) => pathname.startsWith(m.path));
 
   return (
     <View style={{ flex: 1 }}>
@@ -26,8 +36,10 @@ export default function TabsLayout() {
           borderTopWidth: 1,
           borderTopColor: Colors.border,
           backgroundColor: Colors.white,
-          height: Platform.OS === 'ios' ? 88 : 60,
-          paddingBottom: Platform.OS === 'ios' ? 24 : 8,
+          // no navegador não há barra de status/home a desviar: barra mais baixa, sem folga em branco
+          ...(Platform.OS === 'web'
+            ? { height: 'calc(62px + env(safe-area-inset-bottom, 0px))' as any, paddingTop: 4, paddingBottom: 'calc(4px + env(safe-area-inset-bottom, 0px))' as any }
+            : { height: Platform.OS === 'ios' ? 88 : 60, paddingBottom: Platform.OS === 'ios' ? 24 : 8 }),
         },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         headerStyle: { backgroundColor: Colors.white },
@@ -75,7 +87,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="bar-chart-outline" size={size} color={color} />
           ),
-          href: isManager ? undefined : null,
+          href: null,
         }}
       />
       <Tabs.Screen
@@ -86,7 +98,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="cash-outline" size={size} color={color} />
           ),
-          href: isManager ? undefined : null,
+          href: null,
         }}
       />
       <Tabs.Screen
@@ -97,9 +109,39 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="settings-outline" size={size} color={color} />
           ),
+          href: null,
         }}
       />
+      <Tabs.Screen
+        name="menu"
+        options={{
+          title: 'Menu',
+          headerShown: false,
+          tabBarIcon: ({ size }) => (
+            <Ionicons name="menu" size={size} color={inMenuArea ? Colors.primary : Colors.gray400} />
+          ),
+          tabBarLabelStyle: { fontSize: 11, fontWeight: '600', color: inMenuArea ? Colors.primary : Colors.gray400 },
+        }}
+        listeners={{ tabPress: (e) => { e.preventDefault(); setMenuOpen(true); } }}
+      />
     </Tabs>
+    <Sheet visible={menuOpen} title="Menu" onClose={() => setMenuOpen(false)}>
+      {menuItems.map((m) => (
+        <Pressable
+          key={m.path}
+          style={styles.menuItem}
+          onPress={() => { setMenuOpen(false); router.navigate(m.path as any); }}
+        >
+          <Ionicons name={m.icon as any} size={22} color={Colors.gray700} />
+          <Text style={styles.menuText}>{m.title}</Text>
+        </Pressable>
+      ))}
+    </Sheet>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
+  menuText: { fontSize: 16, fontWeight: '600', color: Colors.text },
+});

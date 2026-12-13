@@ -57,6 +57,9 @@ export function TimelineBar({ schedule, analysis, segments, status }: Props) {
       </View>
       <View style={styles.labels}>
         <Text style={styles.label}>{fmtMin(window.start)}</Text>
+        {bs !== null && be !== null && be > bs && bs > window.start && bs < window.end && (
+          <Text style={[styles.label, styles.breakLabel, { left: pct(bs) as any }]}>{fmtMin(bs)}</Text>
+        )}
         <Text style={styles.label}>{fmtMin(window.end)}</Text>
       </View>
     </View>
@@ -72,6 +75,8 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   seg: { position: 'absolute', top: 0, bottom: 0 },
-  labels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
+  labels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2, position: 'relative' },
+  // início do almoço, centralizado na posição dele na barra
+  breakLabel: { position: 'absolute', width: 40, marginLeft: -20, textAlign: 'center' },
   label: { fontSize: 10, color: Colors.gray400 },
 });

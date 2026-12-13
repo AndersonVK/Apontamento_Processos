@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { ReactNode } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { addDaysIso, formatDateLabel, localDateIso } from '../../lib/date';
@@ -8,10 +8,14 @@ interface Props {
   date: string;
   onChange: (iso: string) => void;
   onOpenCalendar: () => void;
+  /** Atalhos Hoje/Ontem (padrão: mostrar). */
+  quick?: boolean;
+  /** Itens à direita das setas (ex.: equipe, status de envio, ações). */
+  right?: ReactNode;
 }
 
 /** ◀ sáb, 28/11 ▾ ▶   [Hoje] [Ontem] — datas futuras são bloqueadas. */
-export function DateBar({ date, onChange, onOpenCalendar }: Props) {
+export function DateBar({ date, onChange, onOpenCalendar, quick = true, right }: Props) {
   const today = localDateIso();
   const yesterday = addDaysIso(today, -1);
   const atToday = date >= today;
@@ -37,12 +41,17 @@ export function DateBar({ date, onChange, onOpenCalendar }: Props) {
         <Ionicons name="chevron-forward" size={20} color={Colors.gray700} />
       </Pressable>
 
+      {quick && (
+      <>
       <Pressable style={[styles.chip, date === today && styles.chipOn]} onPress={() => onChange(today)}>
         <Text style={[styles.chipText, date === today && styles.chipTextOn]}>Hoje</Text>
       </Pressable>
       <Pressable style={[styles.chip, date === yesterday && styles.chipOn]} onPress={() => onChange(yesterday)}>
         <Text style={[styles.chipText, date === yesterday && styles.chipTextOn]}>Ontem</Text>
       </Pressable>
+      </>
+      )}
+      {right}
     </View>
   );
 }

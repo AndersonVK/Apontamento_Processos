@@ -60,9 +60,6 @@ export function RosterRowCard({
             {selected && <Ionicons name="checkmark" size={14} color={Colors.white} />}
           </View>
         )}
-        <View style={[styles.avatar, { backgroundColor: st.bg }]}>
-          <Text style={[styles.avatarText, { color: st.fg }]}>{row.employee.name.charAt(0).toUpperCase()}</Text>
-        </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.name} numberOfLines={1}>{row.employee.name}</Text>
           {row.borrowed && (
@@ -212,8 +209,6 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   checkOn: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  avatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontWeight: '700', fontSize: 15 },
   name: { fontSize: 15, fontWeight: '600', color: Colors.text },
   borrowed: { fontSize: 11, color: '#2563eb', marginTop: 1 },
   chip: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },

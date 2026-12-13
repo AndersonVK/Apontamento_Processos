@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useRoster, useTeamsOverview, RosterRow, RosterRecord } from '../../../hooks/useRoster';
 import { RosterRowCard } from '../../../components/apontamento/RosterRowCard';
-import { RecordsView } from '../../../components/apontamento/RecordsView';
 import { DateBar } from '../../../components/apontamento/DateBar';
 import { CalendarSheet } from '../../../components/apontamento/CalendarSheet';
 import { AbsenceSheet } from '../../../components/apontamento/AbsenceSheet';
@@ -15,7 +14,7 @@ import { BorrowSheet } from '../../../components/apontamento/BorrowSheet';
 import { useEmployees } from '../../../hooks/useEmployees';
 import { useOpenDays } from '../../../hooks/useOpenDays';
 import { DaySheet } from '../../../components/apontamento/DaySheet';
-import { Select } from '../../../components/ui/Select';
+import { Sheet, RadioRow } from '../../../components/ui/Sheet';
 import { Interval, fmtMin } from '../../../lib/coverage';
 import { daysAgoIso } from '../../../lib/date';
 import { confirmAction, showMessage } from '../../../lib/dialog';
@@ -32,7 +31,8 @@ export default function ApontamentosScreen() {
   const router = useRouter();
   const { profile } = useAuth();
   const [date, setDate] = useState(daysAgoIso(0));
-  const [mode, setMode] = useState<'equipe' | 'registros'>('equipe');
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(false);
   const [teamPick, setTeamPick] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [selectMode, setSelectMode] = useState(false);
@@ -159,6 +159,17 @@ export default function ApontamentosScreen() {
 
   const allDone = summary.total > 0 && summary.complete + summary.absent === summary.total;
 
+  // ícone de avisos de envio: só aparece quando há algo a dizer (offline, pendências, recusas)
+  const rejectedCount = roster.rejectedRecords.length + roster.rejected.length;
+  const statusIcon: { name: any; fg: string; bg: string; count: number } | null =
+    rejectedCount > 0 || roster.error
+      ? { name: 'alert-circle', fg: Colors.danger, bg: Colors.dangerLight, count: rejectedCount + roster.queuedCount }
+      : roster.queuedCount > 0
+      ? { name: roster.offline ? 'cloud-offline-outline' : 'cloud-upload-outline', fg: '#b45309', bg: Colors.warningLight, count: roster.queuedCount }
+      : roster.offline
+      ? { name: 'cloud-offline-outline', fg: Colors.gray600, bg: Colors.gray100, count: 0 }
+      : null;
+
   const header = (
     <View style={styles.summaryWrap}>
       {roster.needsMigration && (
@@ -168,44 +179,6 @@ export default function ApontamentosScreen() {
           </Text>
         </View>
       )}
-      {roster.offline && (
-        <View style={[styles.banner, styles.bannerGray]}>
-          <Text style={styles.bannerGrayText}>Sem internet: mostrando os dados guardados no aparelho.</Text>
-        </View>
-      )}
-      {roster.queuedCount > 0 && (
-        <View style={[styles.banner, styles.bannerAmber]}>
-          <Text style={styles.bannerAmberText}>
-            {roster.queuedCount} alteraç{roster.queuedCount > 1 ? 'ões aguardam' : 'ão aguarda'} envio.
-          </Text>
-        </View>
-      )}
-      {(roster.rejected.length > 0 || roster.rejectedRecords.length > 0) && (
-        <View style={[styles.banner, styles.bannerRed, { flexDirection: 'column', alignItems: 'stretch' }]}>
-          <Text style={styles.bannerRedText}>
-            ⚠ O servidor não aceitou {roster.rejectedRecords.length + roster.rejected.length} item(ns) feito(s) neste aparelho:
-          </Text>
-          {roster.rejectedRecords.slice(0, 3).map((r) => (
-            <Text key={r.id} style={styles.bannerRedText}>• {r.label}: {r.error}</Text>
-          ))}
-          {roster.rejected.slice(0, 2).map((m, i) => (
-            <Text key={`o${i}`} style={styles.bannerRedText}>• {m}</Text>
-          ))}
-          <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
-            <Pressable onPress={retryRejected}>
-              <Text style={styles.bannerLink}>Tentar de novo</Text>
-            </Pressable>
-            <Pressable onPress={discardRejected}>
-              <Text style={[styles.bannerLink, { color: Colors.danger }]}>Descartar</Text>
-            </Pressable>
-          </View>
-        </View>
-      )}
-      {roster.error ? (
-        <View style={[styles.banner, styles.bannerRed]}>
-          <Text style={styles.bannerRedText}>{roster.error}</Text>
-        </View>
-      ) : null}
 
       {teamDay?.no_work && (
         <View style={[styles.banner, styles.bannerGray]}>
@@ -245,19 +218,6 @@ export default function ApontamentosScreen() {
         </Pressable>
       )}
 
-      {summary.total > 0 && !teamDay?.no_work && (
-        <View style={styles.summary}>
-          <Text style={styles.summaryTitle}>
-            {allDone ? '✓ Todos em dia' : `${summary.complete} de ${summary.total} completos`}
-          </Text>
-          <View style={styles.pills}>
-            {summary.partial > 0 && <Text style={[styles.pill, styles.pillAmber]}>{summary.partial} parcial(is)</Text>}
-            {summary.none > 0 && <Text style={[styles.pill, styles.pillGray]}>{summary.none} sem apontamento</Text>}
-            {summary.absent > 0 && <Text style={[styles.pill, styles.pillRed]}>{summary.absent} falta(s)</Text>}
-            {summary.overlaps > 0 && <Text style={[styles.pill, styles.pillRed]}>{summary.overlaps} sobreposto(s)</Text>}
-          </View>
-        </View>
-      )}
     </View>
   );
 
@@ -286,44 +246,58 @@ export default function ApontamentosScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.greeting}>Olá, {profile?.name?.split(' ')[0]} 👋</Text>
-          <Text style={styles.subtitle}>{team?.name ?? 'Apontamentos'}</Text>
-        </View>
-        {canAdd && !locked && (
-          <TouchableOpacity style={styles.addBtn} onPress={() => setBorrowOpen(true)} accessibilityLabel="Pegar emprestado">
-            <Ionicons name="person-add-outline" size={20} color={Colors.white} />
-          </TouchableOpacity>
+      <View style={styles.top}>
+        <DateBar
+          date={date}
+          onChange={setDate}
+          onOpenCalendar={() => setCalendarOpen(true)}
+          quick={false}
+          right={
+            <>
+              {team?.name ? (
+                isManager && overview.length > 1 ? (
+                  <TouchableOpacity style={styles.teamBtn} onPress={() => setTeamOpen(true)} accessibilityLabel="Trocar de equipe">
+                    <Text style={styles.teamText} numberOfLines={1}>{team.name}</Text>
+                    <Ionicons name="chevron-down" size={12} color={Colors.gray500} />
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.teamBtn}>
+                    <Text style={styles.teamText} numberOfLines={1}>{team.name}</Text>
+                  </View>
+                )
+              ) : null}
+              {statusIcon && (
+                <TouchableOpacity style={[styles.iconBtn, { backgroundColor: statusIcon.bg }]} onPress={() => setStatusOpen(true)} accessibilityLabel="Avisos de envio">
+                  <Ionicons name={statusIcon.name} size={20} color={statusIcon.fg} />
+                  {statusIcon.count > 0 && (
+                    <View style={[styles.badge, { backgroundColor: statusIcon.fg }]}>
+                      <Text style={styles.badgeText}>{statusIcon.count}</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              )}
+              {canAdd && !locked && (
+                <TouchableOpacity style={styles.addBtn} onPress={() => setBorrowOpen(true)} accessibilityLabel="Pegar emprestado">
+                  <Ionicons name="person-add-outline" size={18} color={Colors.white} />
+                </TouchableOpacity>
+              )}
+            </>
+          }
+        />
+        {summary.total > 0 && !teamDay?.no_work && (
+          <View style={styles.progressRow}>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${Math.round((summary.complete / summary.total) * 100)}%` as any }]} />
+            </View>
+            <Text style={styles.progressText}>{allDone ? '✓ Todos em dia' : `${summary.complete}/${summary.total} completos`}</Text>
+          </View>
         )}
       </View>
 
-      <DateBar date={date} onChange={setDate} onOpenCalendar={() => setCalendarOpen(true)} />
-
-      <View style={styles.segment}>
-        {(['equipe', 'registros'] as const).map((m) => (
-          <TouchableOpacity key={m} style={[styles.segBtn, mode === m && styles.segBtnOn]} onPress={() => setMode(m)}>
-            <Text style={[styles.segText, mode === m && styles.segTextOn]}>{m === 'equipe' ? 'Equipe' : 'Registros'}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {mode === 'registros' ? (
-        <RecordsView date={date} onPressRecord={(id) => router.push(`/apontamentos/${id}`)} />
-      ) : !canAdd ? (
+      {!canAdd ? (
         <Text style={styles.empty}>Seu perfil não registra apontamentos.</Text>
       ) : (
         <>
-          {isManager && overview.length > 0 && (
-            <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
-              <Select
-                options={overview.map((t) => ({ label: `${t.name}${t.closed ? '  ✓ fechado' : ''}`, value: t.id }))}
-                value={teamId ?? ''}
-                onChange={setTeamPick}
-                placeholder="Escolha a equipe"
-              />
-            </View>
-          )}
           <FlatList
             data={items}
             keyExtractor={(it, i) => (it.type === 'row' ? it.row.employee.id : `l${i}`)}
@@ -389,6 +363,51 @@ export default function ApontamentosScreen() {
           )}
         </>
       )}
+
+      <Sheet visible={statusOpen} title="Envios e avisos" onClose={() => setStatusOpen(false)}>
+        {roster.offline ? (
+          <Text style={styles.sheetLine}>Sem internet: mostrando os dados guardados no aparelho. Tudo o que você fizer fica guardado e é enviado quando a conexão voltar.</Text>
+        ) : (
+          <Text style={styles.sheetLine}>Com internet.</Text>
+        )}
+        {roster.queuedCount > 0 && (
+          <Text style={[styles.sheetLine, { color: '#b45309', fontWeight: '700' }]}>
+            {roster.queuedCount} alteraç{roster.queuedCount > 1 ? 'ões aguardam' : 'ão aguarda'} envio.
+          </Text>
+        )}
+        {roster.error ? <Text style={[styles.sheetLine, { color: Colors.danger }]}>{roster.error}</Text> : null}
+        {rejectedCount > 0 && (
+          <View style={{ gap: 6 }}>
+            <Text style={[styles.sheetLine, { color: Colors.danger, fontWeight: '700' }]}>
+              ⚠ O servidor não aceitou {rejectedCount} item(ns) feito(s) neste aparelho:
+            </Text>
+            {roster.rejectedRecords.map((r) => (
+              <Text key={r.id} style={[styles.sheetLine, { color: Colors.danger }]}>• {r.label}: {r.error}</Text>
+            ))}
+            {roster.rejected.map((m, i) => (
+              <Text key={`o${i}`} style={[styles.sheetLine, { color: Colors.danger }]}>• {m}</Text>
+            ))}
+            <View style={{ flexDirection: 'row', gap: 20, marginTop: 4 }}>
+              <Pressable onPress={retryRejected}><Text style={styles.bannerLink}>Tentar de novo</Text></Pressable>
+              <Pressable onPress={discardRejected}><Text style={[styles.bannerLink, { color: Colors.danger }]}>Descartar</Text></Pressable>
+            </View>
+          </View>
+        )}
+        {!roster.offline && roster.queuedCount > 0 && (
+          <Pressable onPress={() => syncPending().catch(() => {})}><Text style={styles.bannerLink}>Enviar agora</Text></Pressable>
+        )}
+      </Sheet>
+
+      <Sheet visible={teamOpen} title="Equipe" onClose={() => setTeamOpen(false)}>
+        {overview.map((t) => (
+          <RadioRow
+            key={t.id}
+            label={`${t.name}${t.closed ? '  ✓ fechado' : ''}`}
+            selected={t.id === teamId}
+            onPress={() => { setTeamPick(t.id); setTeamOpen(false); }}
+          />
+        ))}
+      </Sheet>
 
       <CalendarSheet
         visible={calendarOpen}
@@ -507,25 +526,30 @@ export default function ApontamentosScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    // no navegador (web) não há barra de status para desviar; no app nativo sim
-    paddingHorizontal: 16, paddingTop: HEADER_TOP_PADDING, paddingBottom: 8, backgroundColor: Colors.white,
+  top: {
+    backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.border,
+    paddingTop: HEADER_TOP_PADDING, paddingBottom: 6,
   },
-  greeting: { fontSize: 16, fontWeight: '700', color: Colors.text },
-  subtitle: { fontSize: 12, color: Colors.textSecondary, marginTop: 1 },
-  addBtn: {
-    width: 38, height: 38, borderRadius: 19, backgroundColor: Colors.primary,
+  teamBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: 84, height: 34, paddingHorizontal: 9,
+    borderRadius: 17, backgroundColor: Colors.gray100,
+  },
+  teamText: { flexShrink: 1, fontSize: 12, fontWeight: '700', color: Colors.gray700 },
+  iconBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute', top: -3, right: -3, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3,
     alignItems: 'center', justifyContent: 'center',
   },
-  segment: {
-    flexDirection: 'row', backgroundColor: Colors.white, paddingHorizontal: 12, paddingBottom: 8,
-    borderBottomWidth: 1, borderBottomColor: Colors.border, gap: 6,
+  badgeText: { color: Colors.white, fontSize: 10, fontWeight: '800' },
+  addBtn: {
+    width: 34, height: 34, borderRadius: 17, backgroundColor: Colors.primary,
+    alignItems: 'center', justifyContent: 'center',
   },
-  segBtn: { flex: 1, paddingVertical: 6, borderRadius: 8, backgroundColor: Colors.gray100, alignItems: 'center' },
-  segBtnOn: { backgroundColor: Colors.primaryLight },
-  segText: { fontSize: 13, fontWeight: '600', color: Colors.gray500 },
-  segTextOn: { color: Colors.primaryDark },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingTop: 6 },
+  progressTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: Colors.gray200, overflow: 'hidden' },
+  progressFill: { height: 8, borderRadius: 4, backgroundColor: Colors.primary },
+  progressText: { fontSize: 13, fontWeight: '700', color: Colors.text },
+  sheetLine: { fontSize: 14, color: Colors.text, lineHeight: 20 },
   list: { padding: 12, gap: 8, paddingBottom: 120 },
   summaryWrap: { gap: 8, marginBottom: 4 },
   summary: {
