@@ -212,7 +212,7 @@ export default function ApontamentosScreen() {
       {openDays.length > 0 && (
         <Pressable style={[styles.banner, styles.bannerGray]} onPress={() => setDate(openDays[0])}>
           <Text style={styles.bannerGrayText}>
-            {openDays.length === 1 ? '1 dia anterior em aberto' : `${openDays.length} dias anteriores em aberto`}:{' '}
+            {openDays.length === 1 ? '1 dia em aberto' : `${openDays.length} dias em aberto`}:{' '}
             {openDays.slice(0, 4).map((d) => d.split('-').reverse().slice(0, 2).join('/')).join(', ')}
             {openDays.length > 4 ? '…' : ''}
           </Text>
