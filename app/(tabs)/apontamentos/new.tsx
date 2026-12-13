@@ -326,8 +326,10 @@ export default function NewApontamentoScreen() {
         {selectedActivity?.fields && selectedActivity.fields.length > 0 && (
           <View style={styles.dynamicSection}>
             <Text style={styles.sectionLabel}>Dados da atividade</Text>
-            {hasQtyField && (
-              <NoQuantityRow
+            <DynamicFields
+              afterFieldId={quantityFieldOf(selectedActivity?.fields)?.id}
+              extra={hasQtyField ? (
+<NoQuantityRow
                 checked={noQuantity}
                 onToggle={() => {
                   setNoQty((v) => !v);
@@ -336,8 +338,7 @@ export default function NewApontamentoScreen() {
                   if (q) setErrors((e) => ({ ...e, [q.id]: '' }));
                 }}
               />
-            )}
-            <DynamicFields
+              ) : undefined}
               fields={shownFields}
               values={form.field_values}
               onChange={setDynamicField}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { ReactNode } from 'react';
 import { View } from 'react-native';
 import { ActivityField } from '../../types';
 import { Input } from '../ui/Input';
@@ -10,23 +10,33 @@ interface DynamicFieldsProps {
   values: Record<string, string>;
   onChange: (fieldId: string, value: string) => void;
   errors?: Record<string, string>;
+  /** Conteúdo colocado logo abaixo do campo `afterFieldId` (ou no início, se esse campo estiver oculto). */
+  extra?: ReactNode;
+  afterFieldId?: string;
 }
 
-export function DynamicFields({ fields, values, onChange, errors = {} }: DynamicFieldsProps) {
+export function DynamicFields({ fields, values, onChange, errors = {}, extra, afterFieldId }: DynamicFieldsProps) {
   return (
     <View style={{ gap: 16 }}>
+      {extra && !fields.some((f) => f.id === afterFieldId) ? extra : null}
       {fields.map((field) => {
         const val = values[field.id] ?? '';
         const err = errors[field.id];
+
+        const wrap = (el: React.ReactElement) => (
+          <React.Fragment key={field.id}>
+            {el}
+            {extra && field.id === afterFieldId ? extra : null}
+          </React.Fragment>
+        );
 
         if (field.field_type === 'select') {
           const options = (field.options ?? []).map((o) => ({
             label: o.label,
             value: o.value,
           }));
-          return (
+          return wrap(
             <Select
-              key={field.id}
               label={field.name}
               options={options}
               value={val}
@@ -37,9 +47,8 @@ export function DynamicFields({ fields, values, onChange, errors = {} }: Dynamic
           );
         }
 
-        return (
+        return wrap(
           <Input
-            key={field.id}
             label={field.unit ? `${field.name} (${field.unit})` : field.name}
             value={displayNumber(val)}
             onChangeText={(v) => onChange(field.id, sanitizeNumberInput(v))}

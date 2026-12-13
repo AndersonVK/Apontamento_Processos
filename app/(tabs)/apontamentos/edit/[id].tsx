@@ -194,13 +194,14 @@ export default function EditApontamentoScreen() {
       {(activity.fields?.length ?? 0) > 0 && (
         <View style={styles.dynamic}>
           <Text style={styles.sectionLabel}>Dados da atividade</Text>
-          {qtyField && (
-            <NoQuantityRow
+          <DynamicFields
+            afterFieldId={qtyField?.id}
+            extra={qtyField ? (
+<NoQuantityRow
               checked={noQuantity}
               onToggle={() => { setNoQty((v) => !v); setErrors((e) => ({ ...e, [qtyField.id]: '' })); }}
             />
-          )}
-          <DynamicFields
+            ) : undefined}
             fields={visibleFields(activity.fields, noQuantity)}
             values={values}
             onChange={(fid, v) => { setValues((x) => ({ ...x, [fid]: v })); setErrors((e) => ({ ...e, [fid]: '' })); }}

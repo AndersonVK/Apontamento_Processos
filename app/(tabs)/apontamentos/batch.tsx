@@ -180,16 +180,17 @@ export default function BatchApontamentoScreen() {
             {remaining.map((id) => (
               <Card key={id} style={{ gap: 12 }}>
                 <Text style={styles.empName}>{nameOf(id)}</Text>
-                {qtyField && (
-                  <NoQuantityRow
+                <DynamicFields
+                  afterFieldId={qtyField?.id}
+                  extra={qtyField ? (
+<NoQuantityRow
                     checked={isNoQty(id)}
                     onToggle={() => {
                       setNoQty((all) => ({ ...all, [id]: !all[id] }));
                       setValue(id, qtyField.id, '');
                     }}
                   />
-                )}
-                <DynamicFields
+                  ) : undefined}
                   fields={visibleFields(fields, isNoQty(id))}
                   values={values[id] ?? {}}
                   onChange={(fid, v) => setValue(id, fid, v)}
