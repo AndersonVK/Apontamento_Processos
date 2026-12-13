@@ -44,6 +44,6 @@ export function HoursParam({ label, value, onChange, allowZero = false }: {
 const styles = StyleSheet.create({
   param: { width: '48%', gap: 3 },
   label: { fontSize: 11, color: Colors.gray600, fontWeight: '600' },
-  input: { borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 15, color: Colors.text, minWidth: 0, width: '100%' as any, backgroundColor: Colors.white },
+  input: { borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 16, color: Colors.text, minWidth: 0, width: '100%' as any, backgroundColor: Colors.white },
   err: { fontSize: 10, color: Colors.danger, fontWeight: '600' },
 });

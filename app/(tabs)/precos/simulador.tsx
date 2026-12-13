@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   param: { width: '48%', gap: 3 },
   paramLabel: { fontSize: 11, color: Colors.gray600, fontWeight: '600' },
-  paramInput: { borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 15, color: Colors.text, minWidth: 0, width: '100%' as any },
+  paramInput: { borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 16, color: Colors.text, minWidth: 0, width: '100%' as any },
   empty: { textAlign: 'center', color: Colors.gray400, padding: 30, fontSize: 14 },
   section: { fontSize: 12, fontWeight: '700', color: Colors.gray700, textTransform: 'uppercase', marginTop: 6 },
   warn: { borderLeftWidth: 4, borderRadius: 8, padding: 10, gap: 2 },

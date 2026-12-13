@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10,
     borderWidth: 1, borderColor: Colors.border,
   },
-  searchInput: { flex: 1, fontSize: 15, color: Colors.text },
+  searchInput: { flex: 1, fontSize: 16, color: Colors.text },
   list: { padding: 12, gap: 8, paddingBottom: 80 },
   count: { fontSize: 12, color: Colors.textSecondary, marginBottom: 2 },
   item: {

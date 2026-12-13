@@ -49,6 +49,9 @@ export function Select({
   const shown = query.trim()
     ? options.filter((o) => o.label.toLowerCase().includes(query.trim().toLowerCase()))
     : options;
+  // na web (iPhone) o teclado cobre a parte de baixo sem redimensionar a tela:
+  // com busca, a janela fica no topo e a lista nunca some atrás do teclado
+  const topMode = Platform.OS === 'web' && searchable;
   const selected = options.find((o) => o.value === value);
 
   return (
@@ -73,10 +76,13 @@ export function Select({
       {error && <Text style={styles.errorText}>{error}</Text>}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView
+          style={[styles.overlay, topMode && styles.overlayTop]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           {/* fundo separado da gaveta: tocar na busca não fecha a janela */}
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, topMode && styles.sheetTop]}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>{label ?? 'Selecionar'}</Text>
               <TouchableOpacity onPress={() => setOpen(false)}>
@@ -161,6 +167,15 @@ const styles = StyleSheet.create({
     maxHeight: '70%',
     paddingBottom: 24,
   },
+  overlayTop: { justifyContent: 'flex-start' },
+  sheetTop: {
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+    maxHeight: 340,
+    paddingBottom: 8,
+  },
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -177,7 +192,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 15,
+    fontSize: 16, // 16+ evita o zoom automático do iPhone ao focar
     color: Colors.text,
   },
   option: {
