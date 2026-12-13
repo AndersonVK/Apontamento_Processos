@@ -30,6 +30,9 @@ interface SelectProps {
   containerStyle?: ViewStyle;
   required?: boolean;
   disabled?: boolean;
+  /** Atalho opcional logo abaixo da busca (ex.: "+ Nova atividade"); recebe o texto digitado. */
+  createLabel?: string;
+  onCreate?: (query: string) => void;
 }
 
 export function Select({
@@ -42,6 +45,8 @@ export function Select({
   containerStyle,
   required,
   disabled,
+  createLabel,
+  onCreate,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -109,6 +114,15 @@ export function Select({
                 placeholderTextColor={Colors.gray400}
                 autoCorrect={false}
               />
+            )}
+            {onCreate && (
+              <TouchableOpacity
+                style={styles.create}
+                onPress={() => { const q = query.trim(); setOpen(false); onCreate(q); }}
+              >
+                <Ionicons name="add-circle-outline" size={18} color={Colors.primary} />
+                <Text style={styles.createText}>{(createLabel ?? '+ Novo').replace(/^\+\s*/, '')}{query.trim() ? `: "${query.trim()}"` : ''}</Text>
+              </TouchableOpacity>
             )}
             <FlatList
               keyboardShouldPersistTaps="handled"
@@ -206,6 +220,18 @@ const styles = StyleSheet.create({
     fontSize: 16, // 16+ evita o zoom automático do iPhone ao focar
     color: Colors.text,
   },
+  create: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 12,
+    marginBottom: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: Colors.primaryLight,
+  },
+  createText: { fontSize: 15, fontWeight: '600', color: Colors.primary, flex: 1 },
   option: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -17,6 +17,7 @@ import { Button } from '../../../components/ui/Button';
 import { TimePicker } from '../../../components/ui/TimePicker';
 import { Card } from '../../../components/ui/Card';
 import { DynamicFields } from '../../../components/apontamento/DynamicFields';
+import { ActivitySelect } from '../../../components/apontamento/ActivitySelect';
 import { NoQuantityRow } from '../../../components/apontamento/NoQuantityRow';
 import { quantityFieldOf, visibleFields, dropQuantityValue } from '../../../lib/payBasis';
 import { Colors } from '../../../constants/colors';
@@ -32,7 +33,7 @@ export default function BatchApontamentoScreen() {
   }>();
   const { profile } = useAuth();
   const { employees } = useEmployees(false);
-  const { activities } = useActivities();
+  const { activities, reload: reloadAct } = useActivities();
   const { projects, loading: loadingProj } = useProjects();
 
   const [remaining, setRemaining] = useState<string[]>((params.employees ?? '').split(',').filter(Boolean));
@@ -145,10 +146,9 @@ export default function BatchApontamentoScreen() {
           required
         />
 
-        <Select
-          label="Atividade"
-          placeholder="Selecionar atividade..."
-          options={activities.map((a) => ({ label: a.name, value: a.id }))}
+        <ActivitySelect
+          activities={activities}
+          reload={reloadAct}
           value={activityId}
           onChange={(v) => { setActivityId(v); setValues({}); setNoQty({}); setErrors((e) => ({ ...e, activity: '' })); }}
           error={errors.activity}

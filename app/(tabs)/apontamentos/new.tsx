@@ -27,6 +27,7 @@ import { Select } from '../../../components/ui/Select';
 import { Input } from '../../../components/ui/Input';
 import { TimePicker } from '../../../components/ui/TimePicker';
 import { DynamicFields } from '../../../components/apontamento/DynamicFields';
+import { ActivitySelect } from '../../../components/apontamento/ActivitySelect';
 import { NoQuantityRow } from '../../../components/apontamento/NoQuantityRow';
 import { quantityFieldOf, visibleFields, dropQuantityValue } from '../../../lib/payBasis';
 import { Colors } from '../../../constants/colors';
@@ -49,7 +50,7 @@ export default function NewApontamentoScreen() {
   }>();
   const { profile } = useAuth();
   const { employees, loading: loadingEmp } = useEmployees(false);
-  const { activities, loading: loadingAct } = useActivities();
+  const { activities, loading: loadingAct, reload: reloadAct } = useActivities();
   const { projects, loading: loadingProj } = useProjects();
 
   const [form, setForm] = useState<ApontamentoFormData>({
@@ -243,7 +244,6 @@ export default function NewApontamentoScreen() {
       const label = mine ? e.name : `${e.name} · ${e.team?.name ?? 'sem equipe'}`;
       return { label, value: e.id };
     });
-  const activityOptions = activities.map((a) => ({ label: a.name, value: a.id }));
 
   return (
     <KeyboardAvoidingView
@@ -283,10 +283,9 @@ export default function NewApontamentoScreen() {
           </Text>
         )}
 
-        <Select
-          label="Atividade"
-          placeholder="Selecionar atividade..."
-          options={activityOptions}
+        <ActivitySelect
+          activities={activities}
+          reload={reloadAct}
           value={form.activity_id}
           onChange={(v) => {
             setField('activity_id', v);
