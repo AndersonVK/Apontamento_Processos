@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { saveOffline } from './offline';
 import { notifyQueueChange, isNetworkError, syncPending } from './sync';
 import { cacheSet } from './cache';
+import { isPendingActivity } from './pendingActivities';
 import { Activity, ApontamentoFormData, OfflineMeta } from '../types';
 
 /** Dados de exibição guardados junto do registro (para listar sem internet). */
@@ -60,6 +61,12 @@ export async function submitApontamento(
 
   const net = await NetInfo.fetch();
   if (net.isConnected === false) return saveLocally();
+  // atividade criada no aparelho e ainda não enviada: o lançamento segue pela fila (vai depois dela)
+  if (await isPendingActivity(form.activity_id)) {
+    const r = await saveLocally();
+    syncPending().catch(() => {});
+    return r;
+  }
 
   try {
     // uma única ida ao servidor: confere conflitos, grava o apontamento e os campos

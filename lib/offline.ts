@@ -132,3 +132,23 @@ export async function deleteOffline(localId: string) {
   const db = await getDb();
   await db.runAsync(`DELETE FROM offline_apontamentos WHERE id = ?`, [localId]);
 }
+
+/** Troca a atividade (e o campo de quantidade) nos lançamentos ainda não enviados. */
+export async function remapOfflineActivity(from: string, to: string, qtyFrom: string | null, qtyTo: string | null) {
+  const db = await getDb();
+  const rows = await db.getAllAsync<any>(`SELECT id, field_values, meta FROM offline_apontamentos WHERE activity_id = ? AND synced = 0`, [from]);
+  for (const r of rows) {
+    const { fv, meta } = remapValues(JSON.parse(r.field_values || '{}'), JSON.parse(r.meta || '{}'), qtyFrom, qtyTo);
+    await db.runAsync(`UPDATE offline_apontamentos SET activity_id = ?, field_values = ?, meta = ? WHERE id = ?`, [to, JSON.stringify(fv), JSON.stringify(meta), r.id]);
+  }
+}
+
+function remapValues(fv: Record<string, string>, meta: any, qtyFrom: string | null, qtyTo: string | null) {
+  if (qtyFrom && qtyFrom in fv) {
+    const { [qtyFrom]: qty, ...rest } = fv;
+    if (qtyTo) return { fv: { ...rest, [qtyTo]: qty }, meta };
+    // a atividade existente não tem quantidade: o lançamento passa a ser pago por hora
+    return { fv: rest, meta: { ...meta, no_quantity: true } };
+  }
+  return { fv, meta };
+}

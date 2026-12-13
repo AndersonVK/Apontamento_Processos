@@ -88,3 +88,24 @@ export async function deleteOffline(localId: string) {
   const items = await readAll();
   await writeAll(items.filter((i) => i.id !== localId));
 }
+
+/** Troca a atividade (e o campo de quantidade) nos lançamentos ainda não enviados. */
+export async function remapOfflineActivity(from: string, to: string, qtyFrom: string | null, qtyTo: string | null) {
+  const items = await readAll();
+  await writeAll(
+    items.map((i) => {
+      if (i.synced || i.activity_id !== from) return i;
+      let fv = i.field_values;
+      let meta = i.meta;
+      if (qtyFrom && qtyFrom in fv) {
+        const { [qtyFrom]: qty, ...rest } = fv;
+        if (qtyTo) fv = { ...rest, [qtyTo]: qty };
+        else {
+          fv = rest;
+          meta = { ...meta, no_quantity: true };
+        }
+      }
+      return { ...i, activity_id: to, field_values: fv, meta };
+    })
+  );
+}

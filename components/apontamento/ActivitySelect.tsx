@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { supabase } from '../../lib/supabase';
+import { createPendingActivity, normName } from '../../lib/pendingActivities';
+import { syncPending } from '../../lib/sync';
 import { Activity } from '../../types';
-import { QTY_FIELD_NAME } from '../../lib/payBasis';
 import { Select } from '../ui/Select';
 import { Sheet } from '../ui/Sheet';
 import { Input } from '../ui/Input';
@@ -31,28 +31,21 @@ export function ActivitySelect({ activities, reload, value, onChange, error, req
   async function create() {
     const n = name.trim();
     if (!n) return setErr('Informe o nome da atividade');
-    if (activities.some((a) => a.name.trim().toLowerCase() === n.toLowerCase())) {
-      return setErr('Já existe uma atividade com esse nome');
+    // já existe com esse nome: usa a existente (sem duplicar)
+    const same = activities.find((a) => normName(a.name) === normName(n));
+    if (same) {
+      onChange(same.id);
+      setOpen(false);
+      return;
     }
     setSaving(true);
-    setErr('');
     try {
-      const { data: act, error: e1 } = await supabase.from('activities').insert({ name: n }).select('id').single();
-      if (e1) throw e1;
-      if (hasQty) {
-        const { error: e2 } = await supabase.from('activity_fields').insert({
-          activity_id: act.id,
-          name: QTY_FIELD_NAME,
-          field_type: 'number',
-          unit: unit.trim() || null,
-          required: true,
-          sort_order: 0,
-        });
-        if (e2) throw e2;
-      }
+      // vale com ou sem internet: fica guardada no aparelho e é enviada antes dos lançamentos
+      const p = await createPendingActivity(n, hasQty, unit);
       await reload();
-      onChange(act.id);
+      onChange(p.id);
       setOpen(false);
+      syncPending().catch(() => {});
     } catch (e: any) {
       setErr(e?.message ?? 'Não foi possível criar a atividade.');
     } finally {

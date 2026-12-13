@@ -6,8 +6,10 @@ import {
   incrementRetry,
   resetRetry,
   deleteOffline,
+  remapOfflineActivity,
   OfflineApontamento,
 } from './offline';
+import { flushPendingActivities, getPendingActivities } from './pendingActivities';
 
 const MAX_SERVER_REJECTIONS = 5;
 
@@ -165,12 +167,27 @@ export async function syncPending(): Promise<{ synced: number; failed: number }>
     const state = await NetInfo.fetch();
     if (state.isConnected === false) return { synced: 0, failed: 0 };
 
+    // atividades criadas no aparelho vão primeiro (os lançamentos dependem delas)
+    if ((await flushPendingActivities((r) => remapOfflineActivity(r.from, r.to, r.qtyFrom, r.qtyTo))) === 'network') {
+      return { synced: 0, failed: 0 };
+    }
+    const stuckActivities = new Map((await getPendingActivities()).map((a) => [a.id, a]));
+
     const pending = await getPendingSync();
     let synced = 0;
     let failed = 0;
 
     for (const item of pending) {
       if (item.retry_count >= MAX_SERVER_REJECTIONS) continue;
+      const stuck = stuckActivities.get(item.activity_id);
+      if (stuck) {
+        // a atividade nova foi recusada pelo servidor: o lançamento fica parado com o motivo
+        if (stuck.rejections > 0 && item.retry_count === 0) {
+          await incrementRetry(item.id, `A atividade nova "${stuck.name}" não pôde ser criada: ${stuck.last_error ?? 'erro do servidor'}`);
+          failed++;
+        }
+        continue;
+      }
       const result = await syncOne(item);
       if (result === 'ok') synced++;
       else failed++;
