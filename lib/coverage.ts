@@ -152,7 +152,22 @@ export function analyze(schedule: Schedule, blocks: Block[], expectedOverride?: 
 
   const union = mergeIntervals(intervals);
   const coveredInShift = intersectIntervals(union, expected);
-  const gaps = subtractIntervals(expected, coveredInShift);
+  let gaps = subtractIntervals(expected, coveredInShift);
+
+  // lacunas separadas só pelo almoço viram uma (ex.: 09:00–12:00 + 13:00–16:45 → 09:00–16:45)
+  if (!expectedOverride) {
+    const bs = toMin(schedule.breakStart);
+    const be = toMin(schedule.breakEnd);
+    if (bs !== null && be !== null && be > bs) {
+      const merged: Interval[] = [];
+      for (const g of gaps) {
+        const last = merged[merged.length - 1];
+        if (last && last.end <= bs && g.start >= be && last.end === bs && g.start === be) last.end = g.end;
+        else merged.push({ ...g });
+      }
+      gaps = merged;
+    }
+  }
 
   // sobreposição: trechos cobertos por mais de um bloco
   const overlapParts: Interval[] = [];
