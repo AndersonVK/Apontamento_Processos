@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -52,6 +52,17 @@ export function Select({
   // na web (iPhone) o teclado cobre a parte de baixo sem redimensionar a tela:
   // com busca, a janela fica no topo e a lista nunca some atrás do teclado
   const topMode = Platform.OS === 'web' && searchable;
+  // altura realmente visível (descontando o teclado): a janela ocupa tudo o que cabe acima dele
+  const [visibleH, setVisibleH] = useState<number | null>(null);
+  useEffect(() => {
+    if (!topMode || !open) return;
+    const vv: any = typeof window !== 'undefined' ? (window as any).visualViewport : null;
+    if (!vv) return;
+    const update = () => setVisibleH(Math.floor(vv.height));
+    update();
+    vv.addEventListener('resize', update);
+    return () => vv.removeEventListener('resize', update);
+  }, [topMode, open]);
   const selected = options.find((o) => o.value === value);
 
   return (
@@ -82,7 +93,7 @@ export function Select({
         >
           {/* fundo separado da gaveta: tocar na busca não fecha a janela */}
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
-          <View style={[styles.sheet, topMode && styles.sheetTop]}>
+          <View style={[styles.sheet, topMode && styles.sheetTop, topMode && visibleH ? { maxHeight: visibleH - 8 } : null]}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>{label ?? 'Selecionar'}</Text>
               <TouchableOpacity onPress={() => setOpen(false)}>
@@ -173,7 +184,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 0,
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 20,
-    maxHeight: 340,
+    maxHeight: 440,
     paddingBottom: 8,
   },
   sheetHeader: {
