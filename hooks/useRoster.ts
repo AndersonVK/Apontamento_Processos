@@ -358,7 +358,8 @@ export function useRoster(teamId: string | null, date: string) {
         };
       });
 
-      const members = built.filter((r) => !r.borrowed);
+      // contam na chamada: os da equipe e os emprestados para ela (com horário de empréstimo)
+      const members = built.filter((r) => !r.borrowed || r.loansIn.length > 0);
       setSummary({
         total: members.length,
         complete: members.filter((r) => r.status === 'complete').length,

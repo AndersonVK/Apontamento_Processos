@@ -289,7 +289,7 @@ export default function ApontamentosScreen() {
             <View style={styles.progressTrack}>
               <View style={[styles.progressFill, { width: `${Math.round((summary.complete / summary.total) * 100)}%` as any }]} />
             </View>
-            <Text style={styles.progressText}>{allDone ? '✓ Todos em dia' : `${summary.complete}/${summary.total} completos`}</Text>
+            <Text style={styles.progressText}>{allDone ? '✓ Todos em dia' : `${summary.complete} de ${summary.total}`}</Text>
           </View>
         )}
       </View>
