@@ -182,7 +182,7 @@ export function useRoster(teamId: string | null, date: string) {
     async (bundle: Bundle) => {
       if (!profile) return;
       const ops = await getOutbox();
-      const pending = (await getPendingSync()).filter(
+      const pendingAll = (await getPendingSync()).filter(
         (p) => p.work_date === date && p.leader_id === profile.id
       );
       const cachedAll = (await cacheGet<Employee[]>('employees:all')) ?? [];
@@ -207,6 +207,18 @@ export function useRoster(teamId: string | null, date: string) {
         (d) => d.team_id === teamId && d.work_date === date
       );
       const day = (dayRows[0] as TeamDay | undefined) ?? null;
+
+      // lançamentos ainda não enviados só entram na chamada desta equipe se o funcionário é dela, está
+      // emprestado para ela ou o líder é desta equipe (senão apareceriam em toda equipe que o usuário abrir)
+      const memberIds0 = new Set(bundle.employees.filter((e) => e.is_member).map((e) => e.id));
+      const loanedIn0 = new Set(loansAll.filter((l) => l.to_team_id === teamId).map((l) => l.employee_id));
+      const pending = pendingAll.filter(
+        (p) =>
+          memberIds0.has(p.employee_id) ||
+          loanedIn0.has(p.employee_id) ||
+          (profile.role === 'leader' && profile.team_id === teamId) ||
+          cachedAll.find((e) => e.id === p.employee_id)?.team_id === teamId
+      );
 
       // funcionários do dia (membros + emprestados) e, offline, os que só existem na fila local
       const empMap = new Map<string, DayEmployee>();
