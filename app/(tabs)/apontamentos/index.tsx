@@ -90,7 +90,6 @@ export default function ApontamentosScreen() {
         work_date: date,
         // sugere a lacuna do primeiro selecionado; se não houver, a jornada inteira
         start_time: first?.status === 'partial' ? fmtMin(first.analysis.gaps[0].start) : first?.schedule.start ?? '07:00',
-        end_time: first?.status === 'partial' ? fmtMin(first.analysis.gaps[0].end) : first?.schedule.end ?? '17:00',
       },
     });
     setSelectMode(false);

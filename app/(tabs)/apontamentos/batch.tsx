@@ -7,8 +7,7 @@ import { useEmployees } from '../../../hooks/useEmployees';
 import { useActivities } from '../../../hooks/useActivities';
 import { useProjects } from '../../../hooks/useProjects';
 import { useDayLocked, LOCKED_MESSAGE } from '../../../hooks/useDayLocked';
-import { cacheGet } from '../../../lib/cache';
-import { submitApontamento, buildMeta, lastProjectKey } from '../../../lib/apontamentoService';
+import { submitApontamento, buildMeta } from '../../../lib/apontamentoService';
 import { addDaysIso } from '../../../lib/date';
 import { crossesMidnight, splitAcrossMidnight, splitFieldValues, totalMinutes } from '../../../lib/midnight';
 import { finalizeFieldValues } from '../../../lib/numbers';
@@ -41,18 +40,13 @@ export default function BatchApontamentoScreen() {
   const [projectId, setProjectId] = useState('');
   const [activityId, setActivityId] = useState('');
   const [start, setStart] = useState(params.start_time ?? '07:00');
-  const [end, setEnd] = useState(params.end_time ?? '17:00');
+  const [end, setEnd] = useState(params.end_time ?? '');
   const [values, setValues] = useState<Record<string, Record<string, string>>>({});
   const [noQty, setNoQty] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const doneParts = useRef<Record<string, number>>({});
 
-  // sugere o último projeto usado
-  useEffect(() => {
-    if (!profile) return;
-    cacheGet<string>(lastProjectKey(profile.id)).then((id) => id && setProjectId((cur) => cur || id));
-  }, [profile?.id]);
   useEffect(() => {
     if (!loadingProj && projectId && !projects.some((p) => p.id === projectId)) setProjectId('');
   }, [loadingProj, projects]);
@@ -79,7 +73,8 @@ export default function BatchApontamentoScreen() {
     const errs: Record<string, string> = {};
     if (!projectId) errs.project = 'Selecione um projeto';
     if (!activityId) errs.activity = 'Selecione uma atividade';
-    if (!start || !end || totalMinutes(start, end) === null) errs.time = 'O término deve ser diferente do início';
+    if (!start || !end) errs.time = 'Informe o horário de início e de término';
+    else if (totalMinutes(start, end) === null) errs.time = 'O término deve ser diferente do início';
     for (const id of remaining) {
       for (const f of visibleFields(fields, isNoQty(id))) {
         if (f.required && !(finalizeFieldValues(fields, values[id] ?? {})[f.id] ?? '')) errs[`${id}:${f.id}`] = 'Obrigatório';
