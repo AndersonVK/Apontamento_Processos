@@ -187,14 +187,37 @@ export default function NewApontamentoScreen() {
       // passou da meia-noite: dois lançamentos, um em cada dia de calendário
       const parts = splitAcrossMidnight(form.start_time, form.end_time);
       const valuesByPart = splitFieldValues(fields ?? [], finalValues, parts);
-      for (const part of parts) {
-        const d = part.dayOffset ? addDaysIso(form.work_date, 1) : form.work_date;
-        if (!(await confirmConflicts(d, part.start, part.end))) return;
+      // caso comum (um só lançamento): o servidor confere conflitos na mesma ida da gravação
+      const single = parts.length === 1;
+      if (!single) {
+        for (const part of parts) {
+          const d = part.dayOffset ? addDaysIso(form.work_date, 1) : form.work_date;
+          if (!(await confirmConflicts(d, part.start, part.end))) return;
+        }
       }
+      const askConflict = async (c: { overlap?: { start: string; end: string }; absence: boolean }) => {
+        if (c.overlap) {
+          const ok = await confirmAction(
+            'Horário sobreposto',
+            `Este funcionário já tem ${shortTime(c.overlap.start)}–${shortTime(c.overlap.end)} apontado neste dia. Salvar mesmo assim?`,
+            'Salvar mesmo assim'
+          );
+          if (!ok) return false;
+        }
+        if (c.absence) {
+          const ok = await confirmAction(
+            'Funcionário com falta',
+            'Este funcionário está com falta registrada neste dia. Lançar mesmo assim?',
+            'Lançar mesmo assim'
+          );
+          if (!ok) return false;
+        }
+        return true;
+      };
       for (let i = 0; i < parts.length; i++) {
         const part = parts[i];
         const vals = valuesByPart[i];
-        await submitApontamento(
+        const res = await submitApontamento(
           {
             ...form,
             work_date: part.dayOffset ? addDaysIso(form.work_date, 1) : form.work_date,
@@ -204,8 +227,10 @@ export default function NewApontamentoScreen() {
             no_quantity: noQuantity,
           },
           profile.id,
-          buildMeta(empName, selectedActivity, vals, projName, noQuantity)
+          buildMeta(empName, selectedActivity, vals, projName, noQuantity),
+          single ? askConflict : undefined
         );
+        if (res === 'cancelled') return;
       }
 
       if (addAnother) {

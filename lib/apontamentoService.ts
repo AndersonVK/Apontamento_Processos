@@ -45,8 +45,10 @@ export function lastProjectKey(profileId: string) {
 export async function submitApontamento(
   form: ApontamentoFormData,
   leaderId: string,
-  meta: OfflineMeta
-): Promise<'online' | 'queued'> {
+  meta: OfflineMeta,
+  /** Se informado, é chamado quando o servidor achar conflito (horário sobreposto / falta). false = cancelar. */
+  onConflict?: (c: { overlap?: { start: string; end: string }; absence: boolean }) => Promise<boolean>
+): Promise<'online' | 'queued' | 'cancelled'> {
   async function saveLocally(): Promise<'queued'> {
     await saveOffline(form, leaderId, meta);
     notifyQueueChange();
@@ -60,32 +62,36 @@ export async function submitApontamento(
   if (net.isConnected === false) return saveLocally();
 
   try {
-    const { data: ap, error } = await supabase
-      .from('apontamentos')
-      .insert({
-        employee_id: form.employee_id,
-        activity_id: form.activity_id,
-        project_id: form.project_id,
-        leader_id: leaderId,
-        work_date: form.work_date,
-        start_time: form.start_time,
-        end_time: form.end_time,
-        notes: form.notes || null,
-        ...(form.no_quantity ? { no_quantity: true } : {}),
-      })
-      .select('id')
-      .single();
-    if (error) throw error;
-
-    const fieldEntries = Object.entries(form.field_values)
+    // uma única ida ao servidor: confere conflitos, grava o apontamento e os campos
+    const row = {
+      employee_id: form.employee_id,
+      activity_id: form.activity_id,
+      project_id: form.project_id,
+      leader_id: leaderId,
+      work_date: form.work_date,
+      start_time: form.start_time,
+      end_time: form.end_time,
+      notes: form.notes || null,
+      no_quantity: !!form.no_quantity,
+    };
+    const fields = Object.entries(form.field_values)
       .filter(([, v]) => v !== '')
-      .map(([field_id, value]) => ({ apontamento_id: ap.id, field_id, value }));
-    if (fieldEntries.length > 0) {
-      const { error: fvErr } = await supabase.from('apontamento_field_values').insert(fieldEntries);
-      if (fvErr) throw fvErr;
+      .map(([field_id, value]) => ({ field_id, value }));
+
+    let { data, error } = await supabase.rpc('save_apontamento', { p_row: row, p_fields: fields, p_force: !onConflict });
+    if (error) throw error;
+    if (data?.status === 'conflict') {
+      const ok = await onConflict!({
+        overlap: data.overlap_start ? { start: data.overlap_start, end: data.overlap_end } : undefined,
+        absence: !!data.absence,
+      });
+      if (!ok) return 'cancelled';
+      ({ data, error } = await supabase.rpc('save_apontamento', { p_row: row, p_fields: fields, p_force: true }));
+      if (error) throw error;
     }
     notifyQueueChange();
-    syncPending().catch(() => {});
+    // envio da fila fica para depois, para não disputar a rede com a tela seguinte
+    setTimeout(() => syncPending().catch(() => {}), 1500);
     return 'online';
   } catch (e: any) {
     if (isNetworkError(e)) return saveLocally();
