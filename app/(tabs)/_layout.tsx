@@ -74,7 +74,7 @@ export default function TabsLayout() {
           title: 'Atividades',
           headerShown: false,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="list-outline" size={size} color={color} />
+            <Ionicons name="hammer-outline" size={size} color={color} />
           ),
           href: profile?.role !== 'worker' ? undefined : null,
         }}
