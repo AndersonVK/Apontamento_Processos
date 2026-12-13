@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { newId } from './outbox';
 import { notifyQueueChange } from './events';
 import { QTY_FIELD_NAME } from './payBasis';
+import { showMessage } from './dialog';
 import { Activity } from '../types';
 
 // Atividades criadas no aparelho (com ou sem internet). O id é gerado aqui; o envio ao servidor
@@ -113,6 +114,12 @@ export async function flushPendingActivities(
     }
     await save((await getPendingActivities()).filter((x) => x.id !== p.id));
     notifyQueueChange();
+    if (data?.field_added) {
+      showMessage(
+        'Atividade atualizada',
+        `"${p.name}" já existia e era paga por hora. Ela agora tem o campo Quantidade. Os lançamentos antigos continuam pagos por hora; os novos valem por quantidade.`
+      );
+    }
   }
   return 'ok';
 }
