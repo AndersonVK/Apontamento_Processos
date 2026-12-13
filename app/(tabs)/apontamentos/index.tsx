@@ -287,7 +287,7 @@ export default function ApontamentosScreen() {
           onChange={setDate}
           onOpenCalendar={() => setCalendarOpen(true)}
           quick={false}
-          right={
+          left={
             <>
               {team?.name ? (
                 isManager && overview.length > 1 ? (
@@ -301,6 +301,10 @@ export default function ApontamentosScreen() {
                   </View>
                 )
               ) : null}
+            </>
+          }
+          right={
+            <>
               {statusIcon && (
                 <TouchableOpacity style={[styles.iconBtn, { backgroundColor: statusIcon.bg }]} onPress={() => setStatusOpen(true)} accessibilityLabel="Avisos de envio">
                   <Ionicons name={statusIcon.name} size={20} color={statusIcon.fg} />
@@ -322,9 +326,9 @@ export default function ApontamentosScreen() {
         {summary.total > 0 && !teamDay?.no_work && (
           <View style={styles.progressRow}>
             <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${Math.round((summary.complete / summary.total) * 100)}%` as any }]} />
+              <View style={[styles.progressFill, { width: `${Math.round(((summary.complete + summary.absent) / summary.total) * 100)}%` as any }]} />
             </View>
-            <Text style={styles.progressText}>{allDone ? '✓ Todos em dia' : `${summary.complete} de ${summary.total}`}</Text>
+            <Text style={styles.progressText}>{allDone ? '✓ Todos em dia' : `${summary.complete + summary.absent} de ${summary.total}`}</Text>
           </View>
         )}
       </View>
@@ -566,7 +570,7 @@ const styles = StyleSheet.create({
     paddingTop: HEADER_TOP_PADDING, paddingBottom: 6,
   },
   teamBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: 84, height: 34, paddingHorizontal: 9,
+    flexDirection: 'row', alignItems: 'center', gap: 3, minWidth: 58, maxWidth: 84, height: 34, paddingHorizontal: 9, justifyContent: 'center',
     borderRadius: 17, backgroundColor: Colors.gray100,
   },
   teamText: { flexShrink: 1, fontSize: 12, fontWeight: '700', color: Colors.gray700 },

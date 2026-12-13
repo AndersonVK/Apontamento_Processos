@@ -12,16 +12,19 @@ interface Props {
   quick?: boolean;
   /** Itens à direita das setas (ex.: equipe, status de envio, ações). */
   right?: ReactNode;
+  /** Itens à esquerda das setas (ex.: seletor de equipe). */
+  left?: ReactNode;
 }
 
 /** ◀ sáb, 28/11 ▾ ▶   [Hoje] [Ontem] — datas futuras são bloqueadas. */
-export function DateBar({ date, onChange, onOpenCalendar, quick = true, right }: Props) {
+export function DateBar({ date, onChange, onOpenCalendar, quick = true, right, left }: Props) {
   const today = localDateIso();
   const yesterday = addDaysIso(today, -1);
   const atToday = date >= today;
 
   return (
     <View style={styles.row}>
+      {left}
       <Pressable style={styles.arrow} onPress={() => onChange(addDaysIso(date, -1))} accessibilityLabel="Dia anterior">
         <Ionicons name="chevron-back" size={20} color={Colors.gray700} />
       </Pressable>
