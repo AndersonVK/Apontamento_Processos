@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { RosterRow, RosterRecord } from '../../hooks/useRoster';
-import { DayStatus, Interval, fmtDuration, fmtMin } from '../../lib/coverage';
+import { DayStatus, Interval, fmtMin } from '../../lib/coverage';
 import { TimelineBar, IDLE_COLOR } from './TimelineBar';
 import { ABSENCE_LABELS } from './AbsenceSheet';
 import { IDLE_LABELS } from './IdleSheet';
@@ -46,13 +46,6 @@ export function RosterRowCard({
 
   let line = '';
   let lineColor: string = Colors.textSecondary;
-  if (row.status === 'none') line = 'Nada apontado ainda';
-  if (row.status === 'partial') {
-    const missing = analysis.expectedMinutes - analysis.coveredMinutes;
-    line = `⚠ Faltam ${fmtDuration(missing)} (${gapText(analysis.gaps)})`;
-    lineColor = '#b45309';
-  }
-  if (row.status === 'complete') line = `Jornada coberta · ${fmtDuration(analysis.coveredMinutes)}`;
   if (row.status === 'absent' && row.absence) {
     line = `${ABSENCE_LABELS[row.absence.reason_type]}${row.absence.note ? ` · ${row.absence.note}` : ''}`;
     lineColor = Colors.danger;
