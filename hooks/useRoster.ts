@@ -51,6 +51,8 @@ export interface RosterRow {
   loansOut: LoanView[];
   /** horas emprestadas PARA ESTA equipe (funcionário de outra equipe): só esse horário é cobrado */
   loansIn: LoanView[];
+  /** emprestado para outra equipe durante TODA a jornada, sem nada lançado aqui: sai da lista e da contagem */
+  lentOutAll: boolean;
 }
 
 export interface LoanView {
@@ -355,11 +357,18 @@ export function useRoster(teamId: string | null, date: string) {
           lastProjectId: mine.length ? mine[mine.length - 1].projectId : null,
           loansOut,
           loansIn,
+          lentOutAll:
+            isMember &&
+            loansOut.length > 0 &&
+            records.length === 0 &&
+            idle.length === 0 &&
+            !absence &&
+            subtractIntervals(analysis.expected, mergeIntervals(loansOut.map(toInterval))).length === 0,
         };
       });
 
       // contam na chamada: os da equipe e os emprestados para ela (com horário de empréstimo)
-      const members = built.filter((r) => !r.borrowed || r.loansIn.length > 0);
+      const members = built.filter((r) => !r.lentOutAll && (!r.borrowed || r.loansIn.length > 0));
       setSummary({
         total: members.length,
         complete: members.filter((r) => r.status === 'complete').length,
@@ -369,7 +378,7 @@ export function useRoster(teamId: string | null, date: string) {
         noWork: members.filter((r) => r.status === 'no_work').length,
         overlaps: built.filter((r) => r.analysis.overlaps.length > 0).length,
         unresolved: built.filter(
-          (r) => (!r.borrowed || r.loansIn.length > 0) && (r.status === 'none' || r.status === 'partial')
+          (r) => !r.lentOutAll && (!r.borrowed || r.loansIn.length > 0) && (r.status === 'none' || r.status === 'partial')
         ).length,
       });
       setRows(built);

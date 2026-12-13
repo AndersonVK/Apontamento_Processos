@@ -33,6 +33,7 @@ export default function ApontamentosScreen() {
   const [date, setDate] = useState(daysAgoIso(0));
   const [statusOpen, setStatusOpen] = useState(false);
   const [teamOpen, setTeamOpen] = useState(false);
+  const [lentOpen, setLentOpen] = useState(false);
   const [teamPick, setTeamPick] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [selectMode, setSelectMode] = useState(false);
@@ -56,7 +57,8 @@ export default function ApontamentosScreen() {
 
   useFocusEffect(useCallback(() => { roster.reload(); }, [roster.reload]));
 
-  const members = rows.filter((r) => !r.borrowed);
+  const members = rows.filter((r) => !r.borrowed && !r.lentOutAll);
+  const lentOut = rows.filter((r) => r.lentOutAll);
   const borrowed = rows.filter((r) => r.borrowed);
   const items: Item[] = [
     ...members.map((row) => ({ type: 'row' as const, row })),
@@ -122,7 +124,7 @@ export default function ApontamentosScreen() {
     // líder só fecha com todo mundo resolvido (lançar, justificar, falta ou emprestar); gerente/diretor podem fechar mesmo assim
     if (profile.role === 'leader' && summary.unresolved > 0) {
       const names = rows
-        .filter((r) => (!r.borrowed || r.loansIn.length > 0) && (r.status === 'none' || r.status === 'partial'))
+        .filter((r) => !r.lentOutAll && (!r.borrowed || r.loansIn.length > 0) && (r.status === 'none' || r.status === 'partial'))
         .map((r) => `${r.employee.name} (${r.status === 'none' ? 'sem apontamento' : 'parcial'})`);
       showMessage(
         'Ainda há pendências',
@@ -223,6 +225,39 @@ export default function ApontamentosScreen() {
 
   const footer = (
     <View style={styles.footer}>
+      {lentOut.length > 0 && (
+        <View style={styles.lentBox}>
+          <Pressable style={styles.lentHead} onPress={() => setLentOpen((v) => !v)}>
+            <Ionicons name="swap-horizontal-outline" size={16} color={Colors.gray600} />
+            <Text style={styles.lentTitle}>
+              {lentOut.length} emprestado{lentOut.length > 1 ? 's' : ''} para outra equipe
+            </Text>
+            <Ionicons name={lentOpen ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.gray400} />
+          </Pressable>
+          {lentOpen &&
+            lentOut.map((r) => (
+              <View key={r.employee.id} style={styles.lentRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lentName} numberOfLines={1}>{r.employee.name}</Text>
+                  <Text style={styles.lentSub}>
+                    {r.loansOut.map((l) => `${l.toName} · ${l.start}–${l.end}`).join(' e ')}
+                  </Text>
+                </View>
+                {canAdd && !locked && (
+                  <Pressable
+                    onPress={async () => {
+                      if (await confirmAction('Desfazer', `Desfazer o empréstimo de ${r.employee.name}?`, 'Desfazer', true)) {
+                        r.loansOut.forEach((l) => day.deleteLoan(l.id));
+                      }
+                    }}
+                  >
+                    <Text style={[styles.bannerLink, { color: Colors.danger }]}>Desfazer</Text>
+                  </Pressable>
+                )}
+              </View>
+            ))}
+        </View>
+      )}
       {canAdd && !locked && rows.length > 0 && (
         <>
           <TouchableOpacity style={styles.footBtn} onPress={() => { setSelectMode((v) => !v); setSelected(new Set()); }}>
@@ -549,6 +584,12 @@ const styles = StyleSheet.create({
   progressTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: Colors.gray200, overflow: 'hidden' },
   progressFill: { height: 8, borderRadius: 4, backgroundColor: Colors.primary },
   progressText: { fontSize: 13, fontWeight: '700', color: Colors.text },
+  lentBox: { backgroundColor: Colors.white, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, padding: 10, gap: 8 },
+  lentHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  lentTitle: { flex: 1, fontSize: 13, fontWeight: '600', color: Colors.gray600 },
+  lentRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.border },
+  lentName: { fontSize: 14, fontWeight: '600', color: Colors.text },
+  lentSub: { fontSize: 12, color: Colors.textSecondary, marginTop: 1 },
   sheetLine: { fontSize: 14, color: Colors.text, lineHeight: 20 },
   list: { padding: 12, gap: 8, paddingBottom: 120 },
   summaryWrap: { gap: 8, marginBottom: 4 },
