@@ -42,6 +42,7 @@ export default function NewApontamentoScreen() {
   const goBack = useGoBack();
   const params = useLocalSearchParams<{
     employee_id?: string;
+    employee_name?: string;
     work_date?: string;
     start_time?: string;
     end_time?: string;
@@ -244,6 +245,10 @@ export default function NewApontamentoScreen() {
       const label = mine ? e.name : `${e.name} · ${e.team?.name ?? 'sem equipe'}`;
       return { label, value: e.id };
     });
+  // lista ainda carregando (ou funcionário fora dela): mostra o nome que veio da chamada do dia
+  if (form.employee_id && params.employee_name && !employeeOptions.some((o) => o.value === form.employee_id)) {
+    employeeOptions.unshift({ label: params.employee_name, value: form.employee_id });
+  }
 
   return (
     <KeyboardAvoidingView

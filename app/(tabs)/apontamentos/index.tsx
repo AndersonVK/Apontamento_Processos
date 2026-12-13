@@ -74,6 +74,7 @@ export default function ApontamentosScreen() {
       pathname: '/apontamentos/new',
       params: {
         employee_id: row.employee.id,
+        employee_name: row.employee.name,
         work_date: date,
         start_time: g ? fmtMin(g.start) : row.schedule.start,
         // projeto, atividade e término ficam em branco de propósito: o líder escolhe, sem induzir ao erro

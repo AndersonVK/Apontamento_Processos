@@ -79,7 +79,7 @@ export function Select({
         </Text>
       )}
       <TouchableOpacity
-        style={[styles.trigger, error && styles.triggerError, disabled && { opacity: 0.6 }]}
+        style={[styles.trigger, error && styles.triggerError, disabled && { opacity: 0.85 }]}
         disabled={disabled}
         onPress={() => { setQuery(''); setOpen(true); }}
         activeOpacity={0.7}
