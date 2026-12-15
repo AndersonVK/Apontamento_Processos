@@ -1,3 +1,4 @@
+import { refreshLocalCopy } from './localCopy';
 import NetInfo from '@react-native-community/netinfo';
 import { supabase } from './supabase';
 import {
@@ -203,6 +204,7 @@ export async function syncPending(): Promise<{ synced: number; failed: number }>
 
     // também avisa quando houve recusa, para o aviso vermelho aparecer na hora
     if (synced > 0 || failed > 0) notifyQueueChange();
+    if (synced > 0) refreshLocalCopy(true).catch(() => {});
     return { synced, failed };
   } finally {
     running = false;

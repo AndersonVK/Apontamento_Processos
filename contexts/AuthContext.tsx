@@ -1,3 +1,4 @@
+import { clearLocalCopy } from '../lib/localCopy';
 import React, {
   createContext,
   useContext,
@@ -63,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     await supabase.auth.signOut();
+    clearLocalCopy().catch(() => {});
   }
 
   return (
