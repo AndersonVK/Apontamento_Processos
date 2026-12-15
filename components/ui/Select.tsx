@@ -33,6 +33,8 @@ interface SelectProps {
   /** Atalho opcional logo abaixo da busca (ex.: "+ Nova atividade"); recebe o texto digitado. */
   createLabel?: string;
   onCreate?: (query: string) => void;
+  /** Valores sugeridos, mostrados no topo (antes de uma linha fina e da lista completa). */
+  pinned?: string[];
 }
 
 export function Select({
@@ -47,6 +49,7 @@ export function Select({
   disabled,
   createLabel,
   onCreate,
+  pinned,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -69,6 +72,36 @@ export function Select({
     return () => vv.removeEventListener('resize', update);
   }, [topMode, open]);
   const selected = options.find((o) => o.value === value);
+
+  const pinnedOptions = !query.trim() && pinned?.length
+    ? pinned.map((v) => options.find((o) => o.value === v)).filter((o): o is SelectOption => !!o)
+    : [];
+
+  const renderOption = (item: SelectOption, key?: string) => (
+                <TouchableOpacity
+                  key={key}
+                  style={[
+                    styles.option,
+                    item.value === value && styles.optionSelected,
+                  ]}
+                  onPress={() => {
+                    onChange(item.value);
+                    setOpen(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.optionText,
+                      item.value === value && styles.optionTextSelected,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                  {item.value === value && (
+                    <Ionicons name="checkmark" size={18} color={Colors.primary} />
+                  )}
+                </TouchableOpacity>
+  );
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -128,30 +161,13 @@ export function Select({
               keyboardShouldPersistTaps="handled"
               data={shown}
               keyExtractor={(item) => item.value}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={[
-                    styles.option,
-                    item.value === value && styles.optionSelected,
-                  ]}
-                  onPress={() => {
-                    onChange(item.value);
-                    setOpen(false);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.optionText,
-                      item.value === value && styles.optionTextSelected,
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                  {item.value === value && (
-                    <Ionicons name="checkmark" size={18} color={Colors.primary} />
-                  )}
-                </TouchableOpacity>
-              )}
+              renderItem={({ item }) => renderOption(item)}
+              ListHeaderComponent={pinnedOptions.length ? (
+                <View>
+                  {pinnedOptions.map((o) => renderOption(o, `pin-${o.value}`))}
+                  <View style={styles.pinSep} />
+                </View>
+              ) : null}
             />
           </View>
         </KeyboardAvoidingView>
@@ -232,6 +248,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryLight,
   },
   createText: { fontSize: 15, fontWeight: '600', color: Colors.primary, flex: 1 },
+  pinSep: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.gray300, marginHorizontal: 16, marginVertical: 6 },
   option: {
     flexDirection: 'row',
     alignItems: 'center',

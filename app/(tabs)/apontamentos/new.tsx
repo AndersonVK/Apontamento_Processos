@@ -19,6 +19,7 @@ import { crossesMidnight, splitAcrossMidnight, splitFieldValues, totalMinutes } 
 import { useAuth } from '../../../contexts/AuthContext';
 import { useEmployees } from '../../../hooks/useEmployees';
 import { useActivities } from '../../../hooks/useActivities';
+import { useSuggestedActivities } from '../../../hooks/useSuggestedActivities';
 import { useProjects } from '../../../hooks/useProjects';
 import { useDayLocked, LOCKED_MESSAGE } from '../../../hooks/useDayLocked';
 import { Activity, ApontamentoFormData } from '../../../types';
@@ -64,6 +65,8 @@ export default function NewApontamentoScreen() {
     notes: '',
     field_values: {},
   });
+
+  const suggestedIds = useSuggestedActivities(form.employee_id, form.project_id, form.work_date);
 
   const [errors, setErrors] = useState<Partial<Record<keyof ApontamentoFormData | string, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -289,6 +292,7 @@ export default function NewApontamentoScreen() {
         )}
 
         <ActivitySelect
+          suggestedIds={suggestedIds}
           activities={activities}
           reload={reloadAct}
           value={form.activity_id}

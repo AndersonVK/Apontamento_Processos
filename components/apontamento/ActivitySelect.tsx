@@ -17,10 +17,12 @@ interface Props {
   onChange: (id: string) => void;
   error?: string;
   required?: boolean;
+  /** Ids de atividades sugeridas (aparecem no topo, antes da lista alfabética). */
+  suggestedIds?: string[];
 }
 
 /** Seleção de atividade com atalho "+ Nova atividade" (cria sem sair da tela). */
-export function ActivitySelect({ activities, reload, value, onChange, error, required }: Props) {
+export function ActivitySelect({ activities, reload, value, onChange, error, required, suggestedIds }: Props) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [hasQty, setHasQty] = useState(false);
@@ -63,6 +65,7 @@ export function ActivitySelect({ activities, reload, value, onChange, error, req
         onChange={onChange}
         error={error}
         required={required}
+        pinned={suggestedIds}
         createLabel="+ Nova atividade"
         onCreate={(q) => {
           setName(q);
