@@ -19,7 +19,7 @@ import { Card } from '../../../components/ui/Card';
 import { DynamicFields } from '../../../components/apontamento/DynamicFields';
 import { ActivitySelect } from '../../../components/apontamento/ActivitySelect';
 import { NoQuantityRow } from '../../../components/apontamento/NoQuantityRow';
-import { quantityFieldOf, visibleFields, dropQuantityValue } from '../../../lib/payBasis';
+import { quantityFieldOf, visibleFields, dropQuantityValue, relaxQuantity } from '../../../lib/payBasis';
 import { Colors } from '../../../constants/colors';
 
 export default function BatchApontamentoScreen() {
@@ -74,10 +74,10 @@ export default function BatchApontamentoScreen() {
     const errs: Record<string, string> = {};
     if (!projectId) errs.project = 'Selecione um projeto';
     if (!activityId) errs.activity = 'Selecione uma atividade';
-    if (!start || !end) errs.time = 'Informe o horário de início e de término';
-    else if (totalMinutes(start, end) === null) errs.time = 'O término deve ser diferente do início';
+    if (!start) errs.time = 'Informe o horário de início';
+    else if (end && totalMinutes(start, end) === null) errs.time = 'O término deve ser diferente do início';
     for (const id of remaining) {
-      for (const f of visibleFields(fields, isNoQty(id))) {
+      for (const f of relaxQuantity(visibleFields(fields, isNoQty(id)))) {
         if (f.required && !(finalizeFieldValues(fields, values[id] ?? {})[f.id] ?? '')) errs[`${id}:${f.id}`] = 'Obrigatório';
       }
     }
@@ -160,9 +160,14 @@ export default function BatchApontamentoScreen() {
             <TimePicker label="Início" value={start} onChange={(v) => { setStart(v); setErrors((e) => ({ ...e, time: '' })); }} required />
           </View>
           <View style={{ flex: 1 }}>
-            <TimePicker label="Término" value={end} onChange={(v) => { setEnd(v); setErrors((e) => ({ ...e, time: '' })); }} error={errors.time} required />
+            <TimePicker label="Término" value={end} onChange={(v) => { setEnd(v); setErrors((e) => ({ ...e, time: '' })); }} error={errors.time} />
           </View>
         </View>
+        {!end && (
+          <Text style={{ fontSize: 12, color: Colors.textSecondary, lineHeight: 17 }}>
+            Sem término: ficam "em andamento" e você conclui depois (término e quantidade de cada um).
+          </Text>
+        )}
         {crossesMidnight(start, end) && (
           <Text style={{ fontSize: 12, color: Colors.textSecondary, lineHeight: 17 }}>
             Passa da meia-noite: o app cria dois lançamentos ({start}–24:00 neste dia e 00:00–{end} no dia seguinte). As quantidades numéricas são divididas pelo tempo de cada dia.
@@ -191,7 +196,7 @@ export default function BatchApontamentoScreen() {
                     }}
                   />
                   ) : undefined}
-                  fields={visibleFields(fields, isNoQty(id))}
+                  fields={relaxQuantity(visibleFields(fields, isNoQty(id)))}
                   values={values[id] ?? {}}
                   onChange={(fid, v) => setValue(id, fid, v)}
                   errors={Object.fromEntries(fields.map((f) => [f.id, errors[`${id}:${f.id}`] ?? '']))}

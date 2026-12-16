@@ -50,11 +50,20 @@ export function ApontamentoCard({ apontamento, onPress }: ApontamentoCardProps) 
           <View style={styles.timeItem}>
             <Ionicons name="time-outline" size={14} color={Colors.gray500} />
             <Text style={styles.timeText}>
-              {shortTime(apontamento.start_time)} – {shortTime(apontamento.end_time)}
+              {shortTime(apontamento.start_time)} – {apontamento.end_time ? shortTime(apontamento.end_time) : 'em andamento'}
               {formatDuration(apontamento.start_time, apontamento.end_time) ? `  (${formatDuration(apontamento.start_time, apontamento.end_time)})` : ''}
             </Text>
           </View>
         </View>
+
+        {(!apontamento.end_time || apontamento.missing_qty) && (
+          <View style={styles.byHour}>
+            <Ionicons name="hourglass-outline" size={12} color="#b45309" />
+            <Text style={styles.byHourText}>
+              {!apontamento.end_time ? (apontamento.missing_qty ? 'Em andamento · falta quantidade' : 'Em andamento') : 'Falta quantidade'}
+            </Text>
+          </View>
+        )}
 
         {apontamento.no_quantity && (
           <View style={styles.byHour}>

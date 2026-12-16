@@ -85,7 +85,7 @@ export function RosterRowCard({
             analysis={analysis}
             status={row.status}
             segments={[
-              ...row.records.map((r) => ({ start: r.start, end: r.end, kind: 'work' as const })),
+              ...row.records.map((r) => ({ start: r.start, end: r.endShown, kind: 'work' as const, open: r.open })),
               ...row.idle.map((b) => ({ start: b.start_time, end: b.end_time, kind: 'idle' as const })),
             ]}
           />
@@ -106,10 +106,15 @@ export function RosterRowCard({
                 <View style={[styles.recDot, { backgroundColor: Colors.primary }]} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.recTitle}>
-                    {r.start}–{r.end} · {r.activityName}
+                    {r.start}–{r.open ? 'em andamento' : r.end} · {r.activityName}
                     {!r.synced ? '  (pendente)' : ''}
                   </Text>
                   <Text style={styles.recSub}>Projeto: {r.projectName}</Text>
+                  {(r.open || r.missingQty) && (
+                    <Text style={styles.recPending}>
+                      {r.open && r.missingQty ? 'Falta término e quantidade' : r.open ? 'Falta o término' : 'Falta a quantidade'}
+                    </Text>
+                  )}
                   {r.summary ? <Text style={styles.recSub}>{r.summary}</Text> : null}
                   {!r.mine && <Text style={styles.recSub}>Apontado por {r.leaderName}</Text>}
                 </View>
@@ -220,6 +225,7 @@ const styles = StyleSheet.create({
   rec: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   recDot: { width: 8, height: 8, borderRadius: 4 },
   recTitle: { fontSize: 13, fontWeight: '600', color: Colors.text },
+  recPending: { fontSize: 12, color: '#b45309', fontWeight: '700', marginTop: 1 },
   recSub: { fontSize: 12, color: Colors.textSecondary, marginTop: 1 },
   gapRow: {
     flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.warningLight,

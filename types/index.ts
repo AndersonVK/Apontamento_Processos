@@ -92,9 +92,12 @@ export interface Apontamento {
   leader_id: string;
   work_date: string;
   start_time: string;
-  end_time: string;
+  /** null = em andamento (ainda sem horário final) */
+  end_time: string | null;
   notes: string | null;
   no_quantity?: boolean;
+  /** só nos lançamentos da chamada do dia: atividade com quantidade e nada informado ainda */
+  missing_qty?: boolean;
   synced: boolean;
   rejected?: boolean;
   sync_error?: string | null;
@@ -121,6 +124,8 @@ export interface ApontamentoFormData {
 
 /** Dados de exibição guardados junto do registro offline (para listar sem internet). */
 export interface OfflineMeta {
+  /** atividade com quantidade, mas a quantidade ficou para depois */
+  pending_qty?: boolean;
   employee_name: string;
   activity_name: string;
   project_name: string;

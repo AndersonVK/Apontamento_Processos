@@ -69,7 +69,7 @@ async function syncOne(item: OfflineApontamento): Promise<'ok' | 'network' | 're
         leader_id: item.leader_id,
         work_date: item.work_date,
         start_time: item.start_time,
-        end_time: item.end_time,
+        end_time: item.end_time || null,
         notes: item.notes,
         ...(item.meta?.no_quantity ? { no_quantity: true } : {}),
       })

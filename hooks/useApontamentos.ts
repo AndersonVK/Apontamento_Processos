@@ -17,7 +17,8 @@ function pendingToApontamento(p: OfflineApontamento): Apontamento {
     leader_id: p.leader_id,
     work_date: p.work_date,
     start_time: p.start_time,
-    end_time: p.end_time,
+    end_time: p.end_time || null,
+    missing_qty: !!p.meta?.pending_qty,
     notes: p.notes,
     no_quantity: !!p.meta?.no_quantity,
     synced: false,
@@ -63,7 +64,7 @@ export function useApontamentos(date?: string) {
         .select(`
           *,
           employee:employees(id, name),
-          activity:activities(id, name),
+          activity:activities(id, name, fields:activity_fields(id, name)),
           project:projects(id, name),
           leader:profiles!leader_id(id, name),
           field_values:apontamento_field_values(
@@ -79,7 +80,11 @@ export function useApontamentos(date?: string) {
       }
 
       const { data, error } = await query;
-      if (!error) remote = ((data as Apontamento[]) ?? []).map((a) => ({ ...a, synced: true }));
+      if (!error) remote = ((data as Apontamento[]) ?? []).map((a) => {
+        const q = (a.activity?.fields ?? []).find((f) => f.name === 'Quantidade');
+        const has = !!q && (a.field_values ?? []).some((v) => v.field_id === q.id && String(v.value ?? '').trim() !== '');
+        return { ...a, synced: true, missing_qty: !!q && !a.no_quantity && !has };
+      });
     } catch {}
 
     // evita duplicar: um pendente recém sincronizado já pode estar no servidor

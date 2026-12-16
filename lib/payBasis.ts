@@ -12,6 +12,12 @@ export function visibleFields(fields: ActivityField[] | undefined | null, noQuan
   return (fields ?? []).filter((f) => !(noQuantity && q && f.id === q.id));
 }
 
+/** A quantidade pode ficar para depois: deixa de ser obrigatória (os demais campos continuam). */
+export function relaxQuantity(fields: ActivityField[] | undefined | null): ActivityField[] {
+  const q = quantityFieldOf(fields);
+  return (fields ?? []).map((f) => (q && f.id === q.id ? { ...f, required: false } : f));
+}
+
 /** Tira o valor de quantidade quando o lançamento é "pagar por hora". */
 export function dropQuantityValue(
   fields: ActivityField[] | undefined | null,

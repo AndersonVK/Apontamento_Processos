@@ -15,25 +15,25 @@ export function daysAgoIso(days: number): string {
 }
 
 /** "07:00:00" -> "07:00" (o Postgres devolve TIME com segundos). */
-export function shortTime(t: string): string {
+export function shortTime(t: string | null | undefined): string {
   return (t ?? '').slice(0, 5);
 }
 
-export function toMinutes(t: string): number | null {
+export function toMinutes(t: string | null | undefined): number | null {
   const m = /^(\d{1,2}):(\d{2})/.exec(t ?? '');
   if (!m) return null;
   return Number(m[1]) * 60 + Number(m[2]);
 }
 
 /** Minutos entre início e fim, ou null se inválido (fim não depois do início). */
-export function durationMinutes(start: string, end: string): number | null {
+export function durationMinutes(start: string, end: string | null | undefined): number | null {
   const s = toMinutes(start);
   const e = toMinutes(end);
   if (s === null || e === null || e <= s) return null;
   return e - s;
 }
 
-export function formatDuration(start: string, end: string): string {
+export function formatDuration(start: string, end: string | null | undefined): string {
   const d = durationMinutes(start, end);
   if (d === null) return '';
   const h = Math.floor(d / 60);

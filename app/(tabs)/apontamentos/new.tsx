@@ -30,7 +30,7 @@ import { TimePicker } from '../../../components/ui/TimePicker';
 import { DynamicFields } from '../../../components/apontamento/DynamicFields';
 import { ActivitySelect } from '../../../components/apontamento/ActivitySelect';
 import { NoQuantityRow } from '../../../components/apontamento/NoQuantityRow';
-import { quantityFieldOf, visibleFields, dropQuantityValue } from '../../../lib/payBasis';
+import { quantityFieldOf, visibleFields, dropQuantityValue, relaxQuantity } from '../../../lib/payBasis';
 import { Colors } from '../../../constants/colors';
 import { showMessage, confirmAction } from '../../../lib/dialog';
 
@@ -83,7 +83,7 @@ export default function NewApontamentoScreen() {
   const selectedActivity = activities.find((a) => a.id === form.activity_id);
   const hasQtyField = !!quantityFieldOf(selectedActivity?.fields);
   const noQuantity = noQty && hasQtyField;
-  const shownFields = visibleFields(selectedActivity?.fields, noQuantity);
+  const shownFields = relaxQuantity(visibleFields(selectedActivity?.fields, noQuantity));
   const locked = useDayLocked(form.work_date);
 
   function setField(key: keyof ApontamentoFormData, value: any) {
@@ -105,7 +105,7 @@ export default function NewApontamentoScreen() {
     if (!form.project_id) errs.project_id = 'Selecione um projeto';
     if (!form.activity_id) errs.activity_id = 'Selecione uma atividade';
     if (!form.start_time) errs.start_time = 'Informe o horário de início';
-    if (!form.end_time) errs.end_time = 'Informe o horário de término';
+    // término em branco = em andamento (conclui depois)
     if (form.start_time && form.end_time && totalMinutes(form.start_time, form.end_time) === null) {
       errs.end_time = 'O término deve ser diferente do início';
     }
@@ -175,6 +175,7 @@ export default function NewApontamentoScreen() {
       const projName = projects.find((p) => p.id === form.project_id)?.name ?? 'Projeto';
       // passou da meia-noite: dois lançamentos, um em cada dia de calendário
       const parts = splitAcrossMidnight(form.start_time, form.end_time);
+      if (parts.length === 0) throw new Error('Confira os horários.');
       const valuesByPart = splitFieldValues(fields ?? [], finalValues, parts);
       // caso comum (um só lançamento): o servidor confere conflitos na mesma ida da gravação
       const single = parts.length === 1;
@@ -321,10 +322,14 @@ export default function NewApontamentoScreen() {
               value={form.end_time}
               onChange={(v) => setField('end_time', v)}
               error={errors.end_time}
-              required
             />
           </View>
         </View>
+        {!form.end_time && (
+          <Text style={{ fontSize: 12, color: Colors.textSecondary, lineHeight: 17 }}>
+            Sem término: fica "em andamento" e você conclui depois (término e quantidade).
+          </Text>
+        )}
         {crossesMidnight(form.start_time, form.end_time) && (
           <Text style={{ fontSize: 12, color: Colors.textSecondary, lineHeight: 17 }}>
             Passa da meia-noite: o app cria dois lançamentos ({form.start_time}–24:00 neste dia e 00:00–{form.end_time} no dia seguinte). Quantidades numéricas são divididas pelo tempo de cada dia.

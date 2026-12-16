@@ -16,7 +16,7 @@ import { Button } from '../../../../components/ui/Button';
 import { TimePicker } from '../../../../components/ui/TimePicker';
 import { DynamicFields } from '../../../../components/apontamento/DynamicFields';
 import { NoQuantityRow } from '../../../../components/apontamento/NoQuantityRow';
-import { quantityFieldOf, visibleFields } from '../../../../lib/payBasis';
+import { quantityFieldOf, visibleFields, relaxQuantity } from '../../../../lib/payBasis';
 import { Colors } from '../../../../constants/colors';
 import { showMessage, confirmAction } from '../../../../lib/dialog';
 
@@ -97,9 +97,8 @@ export default function EditApontamentoScreen() {
     if (!employeeId) errs.employee = 'Selecione um funcionário';
     if (!projectId) errs.project = 'Selecione um projeto';
     if (!start) errs.start = 'Informe o horário de início';
-    if (!end) errs.end = 'Informe o horário de término';
     if (start && end && durationMinutes(start, end) === null) errs.end = 'O término deve ser depois do início. Para passar da meia-noite, apague e lance de novo (o app divide em dois dias).';
-    for (const f of visibleFields(activity?.fields, noQuantity)) {
+    for (const f of relaxQuantity(visibleFields(activity?.fields, noQuantity))) {
       if (f.required && !finalizeFieldValues(activity?.fields, values)[f.id]) errs[f.id] = 'Campo obrigatório';
     }
     setErrors(errs);
@@ -112,7 +111,7 @@ export default function EditApontamentoScreen() {
     try {
       const { data: updated, error } = await supabase
         .from('apontamentos')
-        .update({ employee_id: employeeId, project_id: projectId, start_time: start, end_time: end, notes: notes.trim() || null, no_quantity: noQuantity })
+        .update({ employee_id: employeeId, project_id: projectId, start_time: start, end_time: end || null, notes: notes.trim() || null, no_quantity: noQuantity })
         .eq('id', id)
         .select('id');
       if (error) throw error;
@@ -187,9 +186,11 @@ export default function EditApontamentoScreen() {
           <TimePicker label="Início" value={start} onChange={setStart} error={errors.start} required />
         </View>
         <View style={{ flex: 1 }}>
-          <TimePicker label="Término" value={end} onChange={setEnd} error={errors.end} required />
+          <TimePicker label="Término" value={end} onChange={setEnd} error={errors.end} />
         </View>
       </View>
+
+      {!end && <Text style={styles.hint}>Sem término: continua "em andamento".</Text>}
 
       {(activity.fields?.length ?? 0) > 0 && (
         <View style={styles.dynamic}>
@@ -202,7 +203,7 @@ export default function EditApontamentoScreen() {
               onToggle={() => { setNoQty((v) => !v); setErrors((e) => ({ ...e, [qtyField.id]: '' })); }}
             />
             ) : undefined}
-            fields={visibleFields(activity.fields, noQuantity)}
+            fields={relaxQuantity(visibleFields(activity.fields, noQuantity))}
             values={values}
             onChange={(fid, v) => { setValues((x) => ({ ...x, [fid]: v })); setErrors((e) => ({ ...e, [fid]: '' })); }}
             errors={errors}

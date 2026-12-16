@@ -122,6 +122,14 @@ export default function ApontamentosScreen() {
       );
       return;
     }
+    // apontamento em andamento ou sem quantidade: conclui antes de fechar (vale para todos)
+    if (summary.incomplete > 0) {
+      showMessage(
+        'Apontamentos incompletos',
+        `Há ${summary.incomplete} apontamento(s) em andamento ou sem quantidade. Conclua antes de fechar o dia (botão "Concluir" no aviso no topo).`
+      );
+      return;
+    }
     // líder só fecha com todo mundo resolvido (lançar, justificar, falta ou emprestar); gerente/diretor podem fechar mesmo assim
     if (profile.role === 'leader' && summary.unresolved > 0) {
       const names = rows
@@ -209,6 +217,17 @@ export default function ApontamentosScreen() {
         <View style={[styles.banner, styles.bannerGray]}>
           <Text style={styles.bannerGrayText}>{teamDay.reopened_reason}. Complete e feche o dia de novo.</Text>
         </View>
+      )}
+      {summary.incomplete > 0 && teamId && !locked && (
+        <Pressable
+          style={[styles.banner, styles.bannerAmber]}
+          onPress={() => router.push({ pathname: '/apontamentos/concluir', params: { team_id: teamId, date } })}
+        >
+          <Text style={styles.bannerAmberText}>
+            {summary.incomplete === 1 ? '1 apontamento em andamento ou sem quantidade' : `${summary.incomplete} apontamentos em andamento ou sem quantidade`}
+          </Text>
+          <Text style={styles.bannerLink}>Concluir</Text>
+        </Pressable>
       )}
       {openDays.length > 0 && (
         <Pressable style={[styles.banner, styles.bannerGray]} onPress={() => setDate(openDays[0])}>

@@ -106,7 +106,7 @@ export default function ApontamentoDetailScreen() {
 
         <View style={styles.infoGrid}>
           <InfoItem icon="calendar-outline" label="Data" value={formatDate(apontamento.work_date)} />
-          <InfoItem icon="time-outline" label="Horário" value={`${shortTime(apontamento.start_time)} – ${shortTime(apontamento.end_time)} (${formatDuration(apontamento.start_time, apontamento.end_time) || '—'})`} />
+          <InfoItem icon="time-outline" label="Horário" value={`${shortTime(apontamento.start_time)} – ${apontamento.end_time ? shortTime(apontamento.end_time) : 'em andamento'}${apontamento.end_time ? ` (${formatDuration(apontamento.start_time, apontamento.end_time) || '—'})` : ''}`} />
           <InfoItem icon="person-outline" label="Líder" value={apontamento.leader?.name ?? '—'} />
         </View>
 

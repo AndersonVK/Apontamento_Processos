@@ -33,6 +33,8 @@ export function totalMinutes(start: string, end: string): number | null {
 export function splitAcrossMidnight(start: string, end: string): TimedPart[] {
   const s = toMin(start);
   const e = toMin(end);
+  // sem horário final: lançamento em andamento (uma parte só, sem término)
+  if (s !== null && !end) return [{ dayOffset: 0, start, end: '', minutes: 0 }];
   if (s === null || e === null || s === e) return [];
   if (e > s) return [{ dayOffset: 0, start, end, minutes: e - s }];
   const parts: TimedPart[] = [];

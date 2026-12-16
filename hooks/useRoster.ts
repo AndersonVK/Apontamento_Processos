@@ -6,7 +6,7 @@ import { cacheGet, cacheSet } from '../lib/cache';
 import { getPendingSync } from '../lib/offline';
 import { getOutbox, overlayRows } from '../lib/outbox';
 import { onQueueChange, isNetworkError, getRejectedApontamentos } from '../lib/sync';
-import { shortTime } from '../lib/date';
+import { shortTime, localDateIso } from '../lib/date';
 import {
   Analysis,
   DayStatus,
@@ -34,6 +34,12 @@ export interface RosterRecord {
   mine: boolean;
   synced: boolean;
   summary: string;
+  /** sem horário final (em andamento): `end` fica vazio */
+  open: boolean;
+  /** atividade com quantidade e nada informado ainda */
+  missingQty: boolean;
+  /** fim usado para desenhar/cobrir na linha do tempo (para quem está em andamento: agora, ou o fim da jornada em dias passados) */
+  endShown: string;
 }
 
 export interface RosterRow {
@@ -75,6 +81,8 @@ export interface RosterSummary {
   overlaps: number;
   /** funcionários (da equipe ou emprestados com horário) ainda sem a jornada resolvida */
   unresolved: number;
+  /** apontamentos em andamento ou sem quantidade (impedem fechar o dia) */
+  incomplete: number;
 }
 
 /** Funcionário NAQUELE dia: equipe e jornada vindas do histórico (resolvidas pelo banco). */
@@ -117,7 +125,7 @@ function scheduleOf(emp: DayEmployee | undefined): Schedule {
 }
 
 const EMPTY_SUMMARY: RosterSummary = {
-  total: 0, complete: 0, partial: 0, none: 0, absent: 0, noWork: 0, overlaps: 0, unresolved: 0,
+  total: 0, complete: 0, partial: 0, none: 0, absent: 0, noWork: 0, overlaps: 0, unresolved: 0, incomplete: 0,
 };
 
 function isMissingTable(err: any): boolean {
@@ -154,6 +162,21 @@ async function fetchBundle(
       teams: r.teams ?? [],
     },
   };
+}
+
+/** Fim "de mentirinha" de um apontamento em andamento, só para a linha do tempo e a cobertura. */
+export function openEndFor(date: string, start: string, schedule: Schedule): string {
+  const s = toMin(start) ?? 0;
+  let e: number;
+  if (date === localDateIso()) {
+    const now = new Date();
+    e = now.getHours() * 60 + now.getMinutes();
+  } else {
+    e = toMin(schedule.end) ?? 1439;
+    if (e <= s) e = 1439;
+  }
+  e = Math.min(Math.max(e, s), 1439);
+  return `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`;
 }
 
 function fieldSummary(ap: any): string {
@@ -253,6 +276,9 @@ export function useRoster(teamId: string | null, date: string) {
           id: a.id,
           start: shortTime(a.start_time),
           end: shortTime(a.end_time),
+          open: !a.end_time,
+          missingQty: !!a.missing_qty,
+          endShown: shortTime(a.end_time),
           activityId: a.activity_id,
           activityName: a.activity?.name ?? 'Atividade',
           projectId: a.project_id,
@@ -271,6 +297,9 @@ export function useRoster(teamId: string | null, date: string) {
             id: p.id,
             start: shortTime(p.start_time),
             end: shortTime(p.end_time),
+            open: !p.end_time,
+            missingQty: !!p.meta?.pending_qty,
+            endShown: shortTime(p.end_time),
             activityId: p.activity_id,
             activityName: p.meta?.activity_name ?? 'Atividade',
             projectId: p.project_id,
@@ -315,8 +344,9 @@ export function useRoster(teamId: string | null, date: string) {
           .sort((a, b) => a.start_time.localeCompare(b.start_time));
         const absence = absences.find((a) => a.employee_id === empId) ?? null;
         const schedule = scheduleOf(emp);
+        records.forEach((r) => { if (r.open) r.endShown = openEndFor(date, r.start, schedule); });
         const blocks = [
-          ...records.map((r) => ({ start: r.start, end: r.end, kind: 'work' as const })),
+          ...records.map((r) => ({ start: r.start, end: r.endShown, kind: 'work' as const })),
           ...idle.map((b) => ({ start: b.start_time, end: b.end_time, kind: 'idle' as const })),
         ];
         const loansOut = isMember
@@ -377,6 +407,7 @@ export function useRoster(teamId: string | null, date: string) {
         absent: members.filter((r) => r.status === 'absent').length,
         noWork: members.filter((r) => r.status === 'no_work').length,
         overlaps: built.filter((r) => r.analysis.overlaps.length > 0).length,
+        incomplete: built.reduce((n, r) => n + r.records.filter((x) => x.open || x.missingQty).length, 0),
         unresolved: built.filter(
           (r) => !r.lentOutAll && (!r.borrowed || r.loansIn.length > 0) && (r.status === 'none' || r.status === 'partial')
         ).length,
@@ -393,7 +424,7 @@ export function useRoster(teamId: string | null, date: string) {
           .filter((p) => p.leader_id === profile.id)
           .map((p) => ({
             id: p.id,
-            label: `${p.meta?.employee_name ?? 'Funcionário'} ${shortTime(p.start_time)}–${shortTime(p.end_time)} (${p.work_date.split('-').reverse().join('/')})`,
+            label: `${p.meta?.employee_name ?? 'Funcionário'} ${shortTime(p.start_time)}–${shortTime(p.end_time) || 'em andamento'} (${p.work_date.split('-').reverse().join('/')})`,
             error: p.last_error ?? 'O servidor recusou este registro.',
           }))
       );

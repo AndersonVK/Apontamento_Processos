@@ -11,6 +11,8 @@ interface Seg {
   start: string;
   end: string;
   kind: 'work' | 'idle';
+  /** em andamento: sem horário final (desenhado até agora, mais claro) */
+  open?: boolean;
 }
 
 interface Props {
@@ -49,7 +51,7 @@ export function TimelineBar({ schedule, analysis, segments, status }: Props) {
           const a = toMin(s.start);
           const b = toMin(s.end);
           if (a === null || b === null) return null;
-          return placed({ start: a, end: b }, s.kind === 'work' ? Colors.primary : IDLE_COLOR, `s${i}`);
+          return placed({ start: a, end: b }, s.kind === 'work' ? Colors.primary : IDLE_COLOR, `s${i}`, s.open ? { opacity: 0.5, borderRightWidth: 2, borderRightColor: Colors.primaryDark } : undefined);
         })}
         {analysis.overlaps.map((o, i) => placed(o, Colors.danger, `o${i}`))}
         {bs !== null && be !== null && be > bs &&

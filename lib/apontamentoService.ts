@@ -14,7 +14,9 @@ export function buildMeta(
   projectName: string,
   noQuantity = false
 ): OfflineMeta {
+  const q = (activity?.fields ?? []).find((f) => f.name === 'Quantidade');
   return {
+    ...(q && !noQuantity && !(fieldValues[q.id] ?? '') ? { pending_qty: true } : {}),
     ...(noQuantity ? { no_quantity: true } : {}),
     employee_name: employeeName,
     activity_name: activity?.name ?? 'Atividade',
@@ -77,7 +79,7 @@ export async function submitApontamento(
       leader_id: leaderId,
       work_date: form.work_date,
       start_time: form.start_time,
-      end_time: form.end_time,
+      end_time: form.end_time || null,
       notes: form.notes || null,
       no_quantity: !!form.no_quantity,
     };
