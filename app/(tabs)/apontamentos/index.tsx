@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Pressable, Platform } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -187,6 +187,27 @@ export default function ApontamentosScreen() {
   const locked = !!teamDay?.closed_at && profile?.role === 'leader';
 
   const allDone = summary.total > 0 && summary.complete + summary.absent === summary.total;
+
+  // ao completar o dia (passou de "faltando" para "todos em dia"), sugere fechar. Só quando é uma ação nova:
+  // abrir um dia que já está completo não pergunta.
+  const doneRef = useRef<{ key: string; done: boolean } | null>(null);
+  const askedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const key = `${teamId}:${date}`;
+    if (roster.loading || !teamId || !profile) return;
+    const prev = doneRef.current;
+    doneRef.current = { key, done: allDone };
+    if (!prev || prev.key !== key || prev.done || !allDone) return;
+    const ready =
+      canAdd && !locked && !teamDay?.closed_at && summary.incomplete === 0 &&
+      roster.queuedCount === 0 && roster.rejected.length === 0 && roster.rejectedRecords.length === 0 &&
+      !askedRef.current.has(key);
+    if (!ready) return;
+    askedRef.current.add(key);
+    confirmAction('Todos em dia', 'Deseja fechar o dia agora?', 'Fechar o dia').then((ok) => {
+      if (ok) day.closeDay(teamId, date, profile.id);
+    });
+  }, [allDone, roster.loading, teamId, date, summary.incomplete, roster.queuedCount]);
 
   // ícone de avisos de envio: só aparece quando há algo a dizer (offline, pendências, recusas)
   const rejectedCount = roster.rejectedRecords.length + roster.rejected.length;
