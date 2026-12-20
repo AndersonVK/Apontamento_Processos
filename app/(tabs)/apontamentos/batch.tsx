@@ -163,11 +163,6 @@ export default function BatchApontamentoScreen() {
             <TimePicker label="Término" value={end} onChange={(v) => { setEnd(v); setErrors((e) => ({ ...e, time: '' })); }} error={errors.time} />
           </View>
         </View>
-        {!end && (
-          <Text style={{ fontSize: 12, color: Colors.textSecondary, lineHeight: 17 }}>
-            Sem término: ficam "em andamento" e você conclui depois (término e quantidade de cada um).
-          </Text>
-        )}
         {crossesMidnight(start, end) && (
           <Text style={{ fontSize: 12, color: Colors.textSecondary, lineHeight: 17 }}>
             Passa da meia-noite: o app cria dois lançamentos ({start}–24:00 neste dia e 00:00–{end} no dia seguinte). As quantidades numéricas são divididas pelo tempo de cada dia.

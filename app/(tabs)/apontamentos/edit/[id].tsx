@@ -190,8 +190,6 @@ export default function EditApontamentoScreen() {
         </View>
       </View>
 
-      {!end && <Text style={styles.hint}>Sem término: continua "em andamento".</Text>}
-
       {(activity.fields?.length ?? 0) > 0 && (
         <View style={styles.dynamic}>
           <Text style={styles.sectionLabel}>Dados da atividade</Text>

@@ -323,11 +323,6 @@ export default function NewApontamentoScreen() {
             />
           </View>
         </View>
-        {!form.end_time && (
-          <Text style={{ fontSize: 12, color: Colors.textSecondary, lineHeight: 17 }}>
-            Sem término: fica "em andamento" e você conclui depois (término e quantidade).
-          </Text>
-        )}
         {crossesMidnight(form.start_time, form.end_time) && (
           <Text style={{ fontSize: 12, color: Colors.textSecondary, lineHeight: 17 }}>
             Passa da meia-noite: o app cria dois lançamentos ({form.start_time}–24:00 neste dia e 00:00–{form.end_time} no dia seguinte). Quantidades numéricas são divididas pelo tempo de cada dia.
