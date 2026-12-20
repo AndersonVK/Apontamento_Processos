@@ -1,5 +1,5 @@
 import { useGoBack } from '../../../lib/nav';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,8 +11,7 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import NetInfo from '@react-native-community/netinfo';
 import { supabase } from '../../../lib/supabase';
-import { cacheGet } from '../../../lib/cache';
-import { submitApontamento, buildMeta, lastProjectKey } from '../../../lib/apontamentoService';
+import { submitApontamento, buildMeta } from '../../../lib/apontamentoService';
 import { toMin } from '../../../lib/coverage';
 import { finalizeFieldValues } from '../../../lib/numbers';
 import { localDateIso, shortTime, addDaysIso } from '../../../lib/date';
@@ -73,17 +72,6 @@ export default function NewApontamentoScreen() {
   const [saving, setSaving] = useState(false);
   const [addAnother, setAddAnother] = useState(false);
   const [noQty, setNoQty] = useState(false);
-
-  // projeto: começa no último usado (se ainda existe e está ativo), a menos que a chamada do dia já tenha indicado um
-  const triedLastProject = useRef(false);
-  useEffect(() => {
-    if (triedLastProject.current || loadingProj || !profile) return;
-    triedLastProject.current = true;
-    if (params.project_id) return;
-    cacheGet<string>(lastProjectKey(profile.id)).then((id) => {
-      if (id && projects.some((p) => p.id === id)) setForm((f) => (f.project_id ? f : { ...f, project_id: id }));
-    });
-  }, [loadingProj, profile?.id, projects]);
 
   // só vale o projeto se ainda existe e está ativo (pode ter sido desativado)
   useEffect(() => {
