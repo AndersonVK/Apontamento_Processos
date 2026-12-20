@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Pressable, Platform } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +22,7 @@ import * as day from '../../../lib/dayService';
 import { removeOp, getOutbox, resetRejectedOps } from '../../../lib/outbox';
 import { retryRejectedApontamentos, discardRejectedApontamentos, syncPending } from '../../../lib/sync';
 import { getPendingSync } from '../../../lib/offline';
+import { cacheGet, cacheSet } from '../../../lib/cache';
 import { Colors } from '../../../constants/colors';
 import { HEADER_TOP_PADDING } from '../../../constants/layout';
 
@@ -35,6 +36,23 @@ export default function ApontamentosScreen() {
   const [teamOpen, setTeamOpen] = useState(false);
   const [lentOpen, setLentOpen] = useState(false);
   const [teamPick, setTeamPick] = useState('');
+  // última seleção (data e equipe) lembrada neste aparelho, por usuário
+  const [restored, setRestored] = useState(false);
+  const viewKey = profile ? `apontamentos_view:${profile.id}` : null;
+  useEffect(() => {
+    if (!viewKey) return;
+    let alive = true;
+    cacheGet<{ date?: string; team?: string }>(viewKey).then((v) => {
+      if (!alive) return;
+      if (v?.date && /^\d{4}-\d{2}-\d{2}$/.test(v.date)) setDate(v.date);
+      if (v?.team) setTeamPick(v.team);
+      setRestored(true);
+    });
+    return () => { alive = false; };
+  }, [viewKey]);
+  useEffect(() => {
+    if (viewKey && restored) cacheSet(viewKey, { date, team: teamPick });
+  }, [viewKey, restored, date, teamPick]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -48,8 +66,8 @@ export default function ApontamentosScreen() {
   const isManager = profile?.role === 'director' || profile?.role === 'manager';
   const canAdd = profile?.role === 'leader' || isManager;
   const overview = useTeamsOverview(date);
-  const teamId = isManager ? teamPick || profile?.team_id || overview[0]?.id || null : profile?.team_id ?? null;
-  const roster = useRoster(teamId, date);
+  const teamId = isManager ? (teamPick && (overview.length === 0 || overview.some((t) => t.id === teamPick)) ? teamPick : '') || profile?.team_id || overview[0]?.id || null : profile?.team_id ?? null;
+  const roster = useRoster(restored ? teamId : null, date);
   const { rows, summary, team, teamDay } = roster;
 
   const { employees: allEmployees } = useEmployees(false);
