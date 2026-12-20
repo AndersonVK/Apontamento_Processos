@@ -29,6 +29,7 @@ import { Input } from '../../../components/ui/Input';
 import { TimePicker } from '../../../components/ui/TimePicker';
 import { DynamicFields } from '../../../components/apontamento/DynamicFields';
 import { ActivitySelect } from '../../../components/apontamento/ActivitySelect';
+import { NotesField } from '../../../components/apontamento/NotesField';
 import { NoQuantityRow } from '../../../components/apontamento/NoQuantityRow';
 import { quantityFieldOf, visibleFields, dropQuantityValue, relaxQuantity } from '../../../lib/payBasis';
 import { Colors } from '../../../constants/colors';
@@ -359,14 +360,7 @@ export default function NewApontamentoScreen() {
           </View>
         )}
 
-        <Input
-          label="Observações"
-          value={form.notes}
-          onChangeText={(v) => setField('notes', v)}
-          placeholder="Opcional..."
-          multiline
-          numberOfLines={3}
-        />
+        <NotesField value={form.notes} onChange={(v) => setField('notes', v)} />
 
         <View style={styles.actions}>
           {locked && <Text style={styles.noProjects}>{LOCKED_MESSAGE}</Text>}

@@ -15,6 +15,7 @@ import { Input } from '../../../../components/ui/Input';
 import { Button } from '../../../../components/ui/Button';
 import { TimePicker } from '../../../../components/ui/TimePicker';
 import { DynamicFields } from '../../../../components/apontamento/DynamicFields';
+import { NotesField } from '../../../../components/apontamento/NotesField';
 import { NoQuantityRow } from '../../../../components/apontamento/NoQuantityRow';
 import { quantityFieldOf, visibleFields, relaxQuantity } from '../../../../lib/payBasis';
 import { Colors } from '../../../../constants/colors';
@@ -209,7 +210,7 @@ export default function EditApontamentoScreen() {
         </View>
       )}
 
-      <Input label="Observações" value={notes} onChangeText={setNotes} placeholder="Opcional..." multiline numberOfLines={3} />
+      <NotesField value={notes} onChange={setNotes} />
 
       {locked && <Text style={{ color: Colors.danger, fontSize: 13 }}>{LOCKED_MESSAGE}</Text>}
       <Button title="Salvar alterações" onPress={handleSave} loading={saving} disabled={locked} fullWidth size="lg" />
